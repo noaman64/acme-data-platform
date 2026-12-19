@@ -1,0 +1,30 @@
+# The main project file. It ties the three Python packages together.
+
+[project]
+name = "acme-data-platform"
+version = "0.1.0"
+description = "End-to-end data platform"
+requires-python = ">=3.12,<3.13"
+# Listing our own packages here means a plain "uv sync" installs all of them.
+dependencies = [
+    "acme-ingestion",
+    "acme-mock-apis",
+    "acme-simulator",
+]
+
+[tool.uv]
+# This top folder only groups the packages, so there is nothing to build here.
+package = false
+
+[tool.uv.workspace]
+members = [
+    "ingestion",
+    "services/mock_apis",
+    "services/simulator",
+]
+
+# Use the copies in this repository instead of looking for them online.
+[tool.uv.sources]
+acme-ingestion = { workspace = true }
+acme-mock-apis = { workspace = true }
+acme-simulator = { workspace = true }
