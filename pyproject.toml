@@ -1,4 +1,4 @@
-# The main project file. It ties the three Python packages together.
+# The main project file. It ties the Python packages together.
 
 [project]
 name = "acme-data-platform"
@@ -9,6 +9,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "acme-ingestion",
     "acme-mock-apis",
+    "acme-reference",
     "acme-simulator",
 ]
 
@@ -20,6 +21,7 @@ package = false
 members = [
     "ingestion",
     "services/mock_apis",
+    "services/reference",
     "services/simulator",
 ]
 
@@ -27,6 +29,7 @@ members = [
 [tool.uv.sources]
 acme-ingestion = { workspace = true }
 acme-mock-apis = { workspace = true }
+acme-reference = { workspace = true }
 acme-simulator = { workspace = true }
 
 [dependency-groups]
@@ -58,10 +61,10 @@ select = [
 plugins = ["pydantic.mypy"]
 strict = true
 files = ["ingestion", "services"]
-mypy_path = ["ingestion/src", "services/mock_apis/src", "services/simulator/src"]
+mypy_path = ["ingestion/src", "services/mock_apis/src", "services/reference/src", "services/simulator/src"]
 explicit_package_bases = true
 
 # pytest: runs the tests.
 [tool.pytest.ini_options]
-testpaths = ["ingestion/tests"]
+testpaths = ["ingestion/tests", "services/reference/tests"]
 addopts = ["--import-mode=importlib", "--strict-markers"]

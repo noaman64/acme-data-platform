@@ -4,8 +4,16 @@ Stand-ins for the source systems: databases, a simulator that fills them with da
 
 ## How to run
 
-Nothing to run yet.
+| Folder | What it is |
+|---|---|
+| `reference/` | The made-up hotels and suppliers that everything here shares |
+| `simulator/` | Will simulate the hotels and fill the source systems |
+| `mock_apis/` | Will stand in for outside companies' web services |
+
+Each folder has its own guide.
 
 ## How to test
 
-No tests yet.
+```bash
+make test
+```
