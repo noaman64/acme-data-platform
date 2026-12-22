@@ -3,6 +3,7 @@
 Terraform code that creates the AWS resources for the dev, uat and prod environments.
 
 - `bootstrap/`: the one-off foundation, applied by hand.
+- `envs/`: the dev, uat and prod environments. They are built the same way and differ only in settings.
 - `modules/`: building blocks that the other folders share.
 
 ## How to run

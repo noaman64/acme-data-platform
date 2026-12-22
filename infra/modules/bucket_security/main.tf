@@ -30,6 +30,8 @@ resource "aws_s3_bucket_versioning" "this" {
 }
 
 # Encrypt with keys that S3 manages, which is free.
+# A key of our own would cost $1 a month.
+#trivy:ignore:AWS-0132
 resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
   bucket = var.bucket
   rule {
