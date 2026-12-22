@@ -28,3 +28,37 @@ members = [
 acme-ingestion = { workspace = true }
 acme-mock-apis = { workspace = true }
 acme-simulator = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+]
+
+# ruff: tidies layout and spots common mistakes.
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",   # style errors
+    "W",   # style warnings
+    "F",   # likely bugs, such as unused imports
+    "I",   # import order
+    "B",   # common mistakes that cause bugs
+    "UP",  # outdated Python syntax
+]
+
+# mypy: checks types.
+[tool.mypy]
+strict = true
+files = ["ingestion", "services"]
+mypy_path = ["ingestion/src", "services/mock_apis/src", "services/simulator/src"]
+explicit_package_bases = true
+
+# pytest: runs the tests.
+[tool.pytest.ini_options]
+testpaths = ["ingestion/tests"]
+addopts = ["--import-mode=importlib", "--strict-markers"]
