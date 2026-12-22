@@ -1,6 +1,5 @@
 """Checks a temporary copy of the source databases. Run with "make test-sources"."""
 
-import os
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
@@ -14,23 +13,13 @@ from acme_simulator.live import Live
 from psycopg import sql
 from psycopg.errors import InsufficientPrivilege
 
+from .conftest import connect
+
 DATABASES = ("booking", "pms", "vendors", "truth")
 EVERY_TABLE = """
     SELECT format('%I.%I', schemaname, relname), relid FROM pg_stat_user_tables
     WHERE schemaname <> 'simulator' ORDER BY 1
 """
-
-
-def connect(database: str, login: str) -> psycopg.Connection[Any]:
-    name = "ADMIN" if login == "postgres" else login.upper()
-    return psycopg.connect(
-        host="127.0.0.1",
-        port=os.environ["SOURCE_DBS_PORT"],
-        dbname=database,
-        user=login,
-        password=os.environ[f"{name}_PASSWORD"],
-        autocommit=True,
-    )
 
 
 def add_account(connection: psycopg.Connection[Any]) -> str:

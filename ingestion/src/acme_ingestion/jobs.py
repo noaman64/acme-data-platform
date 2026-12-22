@@ -1,23 +1,29 @@
 """The steps of a pipeline. The command line and Airflow both use these."""
 
+import logging
 import os
 import subprocess
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import boto3
 import duckdb
+import psycopg
 
+from acme_ingestion.core.manifest import Manifest
 from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifest
 from acme_ingestion.core.settings import Settings
 from acme_ingestion.core.web_client import WebClient
 from acme_ingestion.core.windows import Window
 from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
-from acme_ingestion.sources import frankfurter
+from acme_ingestion.sources import frankfurter, pms
 
-# Which code collects each source and entity, and the address it calls.
+log = logging.getLogger(__name__)
+
+# Which code collects each web source and entity, and the address it calls.
 EXTRACTORS = {
     (frankfurter.SOURCE, frankfurter.ENTITY): (frankfurter.BASE_URL, frankfurter.extract_rates),
 }
@@ -58,6 +64,48 @@ def extract(source: str, entity: str, windows: Iterable[Window]) -> list[str]:
             extractor(client, writer, window, run_id)
             manifests.append(manifest_key(source, entity, window))
     return manifests
+
+
+def extract_pms(windows: Iterable[Window], login: Mapping[str, Any]) -> list[str]:
+    """Copy what changed at the front desk to S3. Returns where each manifest is."""
+    return _read_pms(pms.extract_changes, windows, login)
+
+
+def extract_pms_keys(window: Window, login: Mapping[str, Any]) -> list[str]:
+    """Save a list of every ID that still exists at the front desk."""
+    return _read_pms(pms.extract_keys, [window], login)
+
+
+def _read_pms(
+    read: Callable[..., list[Manifest]], windows: Iterable[Window], login: Mapping[str, Any]
+) -> list[str]:
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    writer = RawWriter(s3, read_setting(settings, "lake_bucket"), code_version=code_version())
+    run_id = make_run_id()
+    with psycopg.connect(**login) as connection:
+        return [
+            manifest_key(pms.SOURCE, manifest.entity, window)
+            for window in windows
+            for manifest in read(connection, writer, window, run_id)
+        ]
+
+
+def find_deleted_pms_rows(manifests: Iterable[str], motherduck_token: str) -> dict[str, int]:
+    """Count the rows we hold that were deleted at the front desk, using the newest lists."""
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    bucket = read_setting(settings, "lake_bucket")
+    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
+        loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
+        for key in manifests:
+            loader.keep_only(read_manifest(s3, bucket, key))
+        missing = {
+            table: loader.count_missing(pms.SOURCE, table, pms.key_list(table), pms.TABLES[table])
+            for table in pms.KEY_TABLES
+        }
+    log.info("deleted rows found: %s", missing)
+    return missing
 
 
 def load(manifests: Iterable[str], motherduck_token: str) -> int:

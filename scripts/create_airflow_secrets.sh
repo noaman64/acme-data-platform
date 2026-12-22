@@ -21,6 +21,15 @@ if [ -z "${MOTHERDUCK_TOKEN:-}" ]; then
 fi
 export MOTHERDUCK_TOKEN
 
+# The front desk database's read-only login, made by "make sources-up".
+sources=services/source_dbs/.env
+if [ ! -f "$sources" ]; then
+  echo "$sources does not exist yet. Run make sources-up first." >&2
+  exit 1
+fi
+PMS_READER_PASSWORD=$(sed -n 's/^PMS_READER_PASSWORD=//p' "$sources")
+export PMS_READER_PASSWORD
+
 # The values go through a private file in memory, because anyone on this
 # computer can see the text of a running command.
 folder=$(mktemp -d -p /dev/shm)
@@ -46,6 +55,7 @@ print(json.dumps({'Name': os.environ['NAME'], 'Type': 'SecureString', 'Value': v
 }
 
 save connections/acme_warehouse "json.dumps({'conn_type': 'generic', 'password': os.environ['MOTHERDUCK_TOKEN']})"
+save connections/acme_pms_db "json.dumps({'conn_type': 'postgres', 'host': 'source-dbs', 'port': 5432, 'schema': 'pms', 'login': 'pms_reader', 'password': os.environ['PMS_READER_PASSWORD']})"
 save internal/fernet_key "base64.urlsafe_b64encode(os.urandom(32)).decode()"
 save internal/jwt_secret "secrets.token_hex(32)"
 save internal/admin_password "secrets.token_urlsafe(18)"

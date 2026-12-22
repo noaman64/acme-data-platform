@@ -17,6 +17,17 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+# Added to every raw row, to say where it came from.
+_DETAILS = {
+    "_batch_id": "VARCHAR",
+    "_run_id": "VARCHAR",
+    "_source_file": "VARCHAR",
+    "_window_start": "TIMESTAMPTZ",
+    "_window_end": "TIMESTAMPTZ",
+    "_extracted_at": "TIMESTAMPTZ",
+    "_loaded_at": "TIMESTAMPTZ",
+}
+
 _SAFE_NAME = re.compile(r"[a-z][a-z0-9_]*")
 
 
@@ -68,7 +79,9 @@ class DuckDBLoader:
         )
 
     def load_batch(self, manifest: Manifest) -> int:
-        self.ensure_raw_table(manifest.source, manifest.entity)
+        # A Parquet file says what its columns are, so those tables are made from the file.
+        if not any(file.key.endswith(".parquet") for file in manifest.files):
+            self.ensure_raw_table(manifest.source, manifest.entity)
         try:
             rows = self._replace_batch(manifest)
         except Exception:
@@ -98,6 +111,30 @@ class DuckDBLoader:
             raise ValueError(f"Expected {manifest.rows} rows in {table} but found {rows}")
         log.info("batch checked", extra={"run_id": manifest.run_id, "rows": rows})
 
+    def keep_only(self, manifest: Manifest) -> None:
+        """Remove older batches, for lists where only the newest one matters."""
+        self._db.execute(
+            f"DELETE FROM {self._table(manifest.source, manifest.entity)} WHERE _window_end < ?",
+            [manifest.window_end],
+        )
+
+    def count_missing(self, source: str, entity: str, keys: str, key: str) -> int:
+        """How many IDs we hold that the source no longer lists.
+
+        Rows that changed around the time of the list are left out, because the list
+        could have been made just before they were saved.
+        """
+        found = self._db.execute(
+            f"""SELECT count(DISTINCT rows.{_safe(key)}) FROM {self._table(source, entity)} AS rows
+                WHERE rows.updated_at < (
+                        SELECT max(_extracted_at) - INTERVAL 15 MINUTE
+                        FROM {self._table(source, keys)})
+                    AND NOT EXISTS (
+                        SELECT 1 FROM {self._table(source, keys)} AS listed
+                        WHERE listed.{_safe(key)} = rows.{_safe(key)})"""
+        ).fetchone()
+        return int(found[0]) if found else 0
+
     def record_run(self, manifest: Manifest, status: str, rows: int) -> None:
         self._db.execute(
             f"INSERT INTO {self._database}.ops.ingestion_runs "
@@ -124,9 +161,11 @@ class DuckDBLoader:
         with tempfile.TemporaryDirectory() as folder:
             # Fetch everything first, so the transaction below stays short.
             files = [
-                (entry, self._download(entry, Path(folder) / f"{number}.jsonl.gz"))
+                (entry, self._download(entry, Path(folder) / f"{number}-{Path(entry.key).name}"))
                 for number, entry in enumerate(manifest.files)
             ]
+            tables = [path for _, path in files if path.suffix == ".parquet"]
+            self._ensure_columns(manifest, tables)
             # All or nothing: if any step fails, the earlier copy is still there.
             self._db.execute("BEGIN TRANSACTION")
             try:
@@ -146,11 +185,36 @@ class DuckDBLoader:
         path.write_bytes(body)
         return path
 
+    def _ensure_columns(self, manifest: Manifest, paths: list[Path]) -> None:
+        """Make the table match its Parquet files. New columns are added, never removed."""
+        table = self._table(manifest.source, manifest.entity)
+        if not paths:
+            return
+        self._db.execute(f"CREATE SCHEMA IF NOT EXISTS {self._database}.{_safe(manifest.source)}")
+        for path in paths:
+            described = self._db.execute(
+                "DESCRIBE SELECT * FROM read_parquet(?)", [str(path)]
+            ).fetchall()
+            wanted = {_safe(row[0]): row[1] for row in described} | _DETAILS
+            columns = ", ".join(f"{name} {kind}" for name, kind in wanted.items())
+            self._db.execute(f"CREATE TABLE IF NOT EXISTS {table} ({columns})")
+            existing = {row[0] for row in self._db.execute(f"DESCRIBE {table}").fetchall()}
+            for name in wanted.keys() - existing:
+                log.warning("new column", extra={"table": table, "column": name})
+                self._db.execute(
+                    f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {wanted[name]}"
+                )
+
     def _insert(self, table: str, manifest: Manifest, entry: FileEntry, path: Path) -> int:
-        result = self._db.execute(
-            f"""INSERT INTO {table}
+        if path.suffix == ".parquet":
+            details = ", ".join(f"?::{kind} AS {name}" for name, kind in _DETAILS.items())
+            command = f"INSERT INTO {table} BY NAME SELECT *, {details} FROM read_parquet(?)"
+        else:
+            command = f"""INSERT INTO {table}
                 SELECT json, ?, ?, ?, ?, ?, ?, ?
-                FROM read_ndjson_objects(?, compression = 'gzip')""",
+                FROM read_ndjson_objects(?, compression = 'gzip')"""
+        result = self._db.execute(
+            command,
             [
                 manifest.batch_id,
                 manifest.run_id,

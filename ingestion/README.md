@@ -36,6 +36,14 @@ To collect, load and build the dbt tables in one go:
 make pipeline SOURCE=frankfurter ENTITY=rates START=2026-10-01 END=2026-10-02
 ```
 
+To copy the front desk database's past, with the source databases running:
+
+```bash
+make copy-pms START=2024-02-01 END=2026-12-22
+```
+
+After that, Airflow copies each hour's changes.
+
 ## How to test
 
 ```bash

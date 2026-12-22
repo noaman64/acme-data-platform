@@ -10,6 +10,8 @@ dependencies = [
     # Fixed, because MotherDuck supports only certain versions.
     "duckdb==2.0.1",
     "httpx>=0.28",
+    "psycopg[binary]>=3.2",
+    "pyarrow>=22",
     "pydantic>=2.12",
     "pydantic-settings>=2.12",
 ]

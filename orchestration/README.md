@@ -44,6 +44,8 @@ Secrets are kept encrypted in AWS Parameter Store under `/acme-dp/<env>/airflow/
 | Pipeline | What it does |
 |---|---|
 | `ingest_frankfurter` | Every day, collects the exchange rates, loads them and checks them |
+| `ingest_pms` | Every hour, copies the guests, stays and bills that changed at the front desk |
+| `reconcile_pms` | Every Monday, lists every ID at the front desk to find rows that were deleted |
 | `transform_dbt` | Whenever new rates arrive, builds and tests the dbt tables, one step per table |
 
 Pipeline files only say what runs, when and in what order. The work itself is in `ingestion/` and `transform/`.
@@ -55,11 +57,19 @@ After adding a dbt model, run `make airflow-image` and `make up ENV=dev` again: 
 | Alert | When it is sent |
 |---|---|
 | A step failed | It has used up all its tries |
-| A run is late | `ingest_frankfurter` takes over 6 hours, or `transform_dbt` over 1 hour |
+| A run is late | `ingest_frankfurter` or `reconcile_pms` takes over 6 hours, or another pipeline over 1 hour |
 
 In uat and prod, alerts go to the environment's AWS topic, `acme-dp-<env>-alerts`. Nobody is subscribed to it yet. In dev they are only written to the logs: a failure is in the step's own log, and a late run is in `logs/executor_callbacks/`.
 
 The late alert only covers runs that exist. If Airflow itself is off, nothing is sent. Airflow still calls deadline alerts experimental, so check them after an upgrade.
+
+## The front desk database
+
+`ingest_pms` reads each hour's changes using `updated_at`, plus the 15 minutes before, to catch rows that were saved late. So the raw tables can hold a row more than once, and dbt keeps the newest.
+
+It starts from 22 December 2026. Load anything older with `make copy-pms`, which goes a month at a time.
+
+Running an old hour again is safe, but it only finds rows that have not changed since. Newer versions are in later hours.
 
 ## How to test
 
