@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Starts or stops the pretend hotel group's databases, or tests them on a temporary copy.
+# Usage: scripts/source_dbs.sh up|down|test
+set -euo pipefail
+cd "$(dirname "$0")/../services/source_dbs"
+
+# Usage: write_passwords <file>
+write_passwords() {
+  local name
+  # Only you can read the file. Git ignores it.
+  (
+    umask 077
+    for name in ADMIN SIMULATOR BOOKING_READER BOOKING_CDC PMS_READER VENDORS_READER TRUTH_READER; do
+      echo "${name}_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+    done >"$1"
+  )
+}
+
+make_network() {
+  docker network inspect "$1" >/dev/null 2>&1 || docker network create "$1" >/dev/null
+}
+
+case "${1:-}" in
+  up)
+    [ -f .env ] || write_passwords .env
+    make_network acme-shared
+    docker compose --project-name acme-sources --env-file .env up --detach --wait
+    echo "The source databases are ready on localhost:5433"
+    ;;
+  down)
+    # Keeps the data.
+    docker compose --project-name acme-sources --env-file .env down
+    ;;
+  test)
+    # A separate copy with its own passwords, port and network, removed afterwards.
+    folder=$(mktemp -d)
+    write_passwords "$folder/env"
+    export SOURCE_DBS_PORT=5439 SHARED_NETWORK=acme-sources-test
+    copy=(docker compose --project-name acme-sources-test --env-file "$folder/env")
+    trap '"${copy[@]}" down --volumes >/dev/null 2>&1; docker network rm "$SHARED_NETWORK" >/dev/null 2>&1; rm -rf "$folder"' EXIT
+    make_network "$SHARED_NETWORK"
+    "${copy[@]}" up --detach --wait || { "${copy[@]}" logs | tail -40; exit 1; }
+    set -a
+    # shellcheck source=/dev/null
+    . "$folder/env"
+    set +a
+    (cd ../.. && uv run pytest services/source_dbs/tests)
+    ;;
+  *)
+    echo "Usage: $0 up|down|test" >&2
+    exit 1
+    ;;
+esac

@@ -37,6 +37,7 @@ dev = [
     "boto3-stubs[s3,ssm]>=1.45.6",
     "moto[s3]>=5.2.7",
     "mypy>=2.5.0",
+    "psycopg[binary]>=3.2",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.8",

@@ -1,0 +1,44 @@
+# The pretend hotel group's own systems: one Postgres server with four databases.
+# Start it with "make sources-up", which creates the passwords and the shared network.
+
+services:
+  source-dbs:
+    image: postgres:17
+    restart: unless-stopped
+    command:
+      - postgres
+      # Write enough detail to the database's log for change data capture to read it.
+      - -c
+      - wal_level=logical
+      # A reader that stops makes Postgres keep its log. This stops it filling the disk.
+      - -c
+      - max_slot_wal_keep_size=2GB
+    environment:
+      POSTGRES_PASSWORD: ${ADMIN_PASSWORD:?start with make sources-up}
+      SIMULATOR_PASSWORD: ${SIMULATOR_PASSWORD:?}
+      BOOKING_READER_PASSWORD: ${BOOKING_READER_PASSWORD:?}
+      BOOKING_CDC_PASSWORD: ${BOOKING_CDC_PASSWORD:?}
+      PMS_READER_PASSWORD: ${PMS_READER_PASSWORD:?}
+      VENDORS_READER_PASSWORD: ${VENDORS_READER_PASSWORD:?}
+      TRUTH_READER_PASSWORD: ${TRUTH_READER_PASSWORD:?}
+    ports:
+      # 127.0.0.1 means only this computer can connect.
+      - "127.0.0.1:${SOURCE_DBS_PORT:-5433}:5432"
+    volumes:
+      # These files run once, when the server starts with no data.
+      - ./init:/docker-entrypoint-initdb.d:ro
+      - data:/var/lib/postgresql/data
+    networks: [shared]
+    healthcheck:
+      # Checks over the network, which only opens once the first-time setup has finished.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "truth"]
+      interval: 5s
+      retries: 20
+
+networks:
+  shared:
+    name: ${SHARED_NETWORK:-acme-shared}
+    external: true
+
+volumes:
+  data:

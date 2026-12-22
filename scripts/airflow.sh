@@ -33,6 +33,8 @@ if [ "$env" = dev ]; then
   compose+=(--file docker-compose.dev.yaml)
 fi
 if [ "$action" = up ]; then
+  # Lets tasks reach the source databases.
+  docker network inspect acme-shared >/dev/null 2>&1 || docker network create acme-shared >/dev/null
   "${compose[@]}" up --detach
   echo "Airflow is starting. $("${compose[@]}" config --format json |
     python3 -c 'import json,sys; print("Open http://localhost:" + json.load(sys.stdin)["services"]["api-server"]["ports"][0]["published"])')"

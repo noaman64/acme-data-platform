@@ -7,6 +7,7 @@ Stand-ins for the source systems: databases, a simulator that fills them with da
 | Folder | What it is |
 |---|---|
 | `reference/` | The made-up hotels and suppliers that everything here shares |
+| `source_dbs/` | The booking, front desk, vendor and right-answer databases |
 | `simulator/` | Will simulate the hotels and fill the source systems |
 | `mock_apis/` | Will stand in for outside companies' web services |
 

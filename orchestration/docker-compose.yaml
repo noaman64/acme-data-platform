@@ -81,6 +81,8 @@ services:
   scheduler: # Decides what runs and when, and runs it
     <<: *airflow
     command: scheduler
+    # Tasks run here, so only this part needs to reach the source databases.
+    networks: [default, shared]
     healthcheck: &job-check
       test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]
       interval: 30s
@@ -113,6 +115,11 @@ services:
     healthcheck:
       <<: *job-check
       test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
+
+networks:
+  shared:
+    name: acme-shared
+    external: true
 
 volumes:
   database:
