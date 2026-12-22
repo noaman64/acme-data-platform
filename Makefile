@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test up down dbt-build tf-plan
+.PHONY: setup lint test warehouse-setup up down dbt-build tf-plan
 
 # Get the project ready after downloading it.
 setup:
@@ -18,6 +18,10 @@ lint:
 # Run the tests.
 test:
 	uv run pytest
+
+# Create the warehouse databases, for example: make warehouse-setup ENV=dev
+warehouse-setup:
+	./scripts/setup_warehouse.sh $(ENV)
 
 # Placeholders, filled in by later phases.
 up down dbt-build tf-plan:
