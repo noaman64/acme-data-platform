@@ -19,3 +19,11 @@ acme:
     ci:
       <<: *connection
       path: "md:analytics_ci"
+    # Files on this computer instead of MotherDuck. Used by the tests, and works offline.
+    local:
+      type: duckdb
+      path: "{{ env_var('DBT_LOCAL_FOLDER') }}/analytics_local.duckdb"
+      schema: main
+      threads: 4
+      attach:
+        - path: "{{ env_var('DBT_LOCAL_FOLDER') }}/raw_local.duckdb"

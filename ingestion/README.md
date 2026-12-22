@@ -37,3 +37,5 @@ make test
 ```
 
 The tests use a pretend S3, pretend web services and a database in memory, so they never reach the real ones.
+
+`tests/integration/` runs the whole pipeline three times, including dbt, and checks that the result never changes. It takes about 10 seconds.
