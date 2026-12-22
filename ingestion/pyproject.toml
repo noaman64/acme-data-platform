@@ -4,7 +4,12 @@ version = "0.1.0"
 description = "Collects data from each source and loads it into the warehouse"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "boto3>=1.45.6",
+    "httpx>=0.29.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+]
 
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15.0"]
