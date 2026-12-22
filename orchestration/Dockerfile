@@ -1,0 +1,26 @@
+# Airflow, our data collection code and the dbt project, in one image.
+# Every environment runs this same image; only the settings differ.
+FROM apache/airflow:3.4.1-python3.12@sha256:b988b8debfe3aa993395fb5d276547e50c0e4dd38f53ecac457cb38586b8e3e7
+
+# dbt gets its own Python environment, because its packages clash with Airflow's.
+COPY --chown=airflow:root transform /opt/airflow/transform
+RUN cd /opt/airflow/transform \
+    && UV_PROJECT_ENVIRONMENT=/opt/airflow/dbt_venv uv sync --locked --no-cache \
+    && export MOTHERDUCK_TOKEN=unused \
+    && /opt/airflow/dbt_venv/bin/dbt deps \
+    && /opt/airflow/dbt_venv/bin/dbt parse \
+    && chmod -R g=u /opt/airflow/transform
+
+# The constraints file lists versions known to work with this Airflow.
+# Naming Airflow again stops pip from changing its version.
+COPY --chown=airflow:root ingestion /opt/airflow/ingestion
+RUN pip install --no-cache-dir \
+    --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt \
+    apache-airflow==3.4.1 \
+    astronomer-cosmos==1.16.1 \
+    /opt/airflow/ingestion
+
+COPY --chown=airflow:root orchestration/dags /opt/airflow/dags
+
+ARG CODE_VERSION=unknown
+ENV CODE_VERSION=${CODE_VERSION}

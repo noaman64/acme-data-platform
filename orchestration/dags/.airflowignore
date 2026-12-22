@@ -1,0 +1,2 @@
+# Files here that Airflow should not read as pipelines.
+__pycache__
