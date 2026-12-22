@@ -23,12 +23,6 @@ locals {
   account  = data.aws_caller_identity.current.account_id
 }
 
-variable "alert_email" {
-  description = "Address that receives alerts. Passed in, never written here."
-  type        = string
-  sensitive   = true
-}
-
 provider "aws" {
   region = local.region
   default_tags {
@@ -53,7 +47,6 @@ module "data_lake" {
 module "alerts" {
   source = "../../modules/alerts"
   env    = local.env
-  email  = var.alert_email
 }
 
 module "runtime_iam" {
