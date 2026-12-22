@@ -1,0 +1,17 @@
+# dbt has its own environment, separate from the rest of the project, because
+# its packages often clash with others (Airflow's in particular).
+
+[project]
+name = "acme-transform"
+version = "0.1.0"
+description = "The dbt project"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "dbt-core==1.12.8",
+    "dbt-duckdb==1.12.0",
+    # Fixed, because MotherDuck supports only certain versions.
+    "duckdb==2.0.1",
+]
+
+[tool.uv]
+package = false

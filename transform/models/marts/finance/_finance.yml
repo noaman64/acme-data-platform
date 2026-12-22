@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: fct_exchange_rates
+    description: >
+      Published exchange rates against the pound, and how each one moved.
+      One row per currency per day a rate was published, so weekends and holidays have no row.
+    config:
+      meta:
+        owner: data-platform
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [rate_date, currency]
+    columns:
+      - name: rate_date
+        description: The day the rate was published for.
+        data_tests: [not_null]
+      - name: currency
+        description: The foreign currency.
+        data_tests: [not_null]
+      - name: units_per_gbp
+        description: How much of the currency one pound buys.
+        data_tests: [not_null]
+      - name: gbp_per_unit
+        description: What one unit of the currency is worth in pounds. Multiply by this to convert into pounds.
+        data_tests: [not_null]
+      - name: change_percent
+        description: Change in units_per_gbp since the last published rate. Empty for the first one.

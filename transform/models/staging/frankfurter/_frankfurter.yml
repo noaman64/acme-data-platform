@@ -1,0 +1,57 @@
+version: 2
+
+sources:
+  - name: frankfurter
+    description: Daily exchange rates from the European Central Bank, collected from Frankfurter.
+    # GitHub's temporary tables are built from prod's raw data.
+    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    schema: frankfurter
+    tables:
+      - name: rates
+        description: Rates as they arrived. Each row is one record, kept as JSON.
+        config:
+          loaded_at_field: _loaded_at
+          # Rates are not published at weekends or on holidays, so a few quiet days are normal.
+          freshness:
+            warn_after: {count: 5, period: day}
+            error_after: {count: 8, period: day}
+
+models:
+  - name: stg_frankfurter__rates
+    description: Exchange rates with proper column names and types. One row per day per currency.
+    config:
+      meta:
+        owner: data-platform
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [rate_date, quote_currency]
+    columns:
+      - name: rate_date
+        description: The day the rate was published for.
+        data_tests: [not_null]
+      - name: base_currency
+        description: The currency being converted from. Always pounds.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [GBP]
+      - name: quote_currency
+        description: The currency being converted to.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [EUR, USD]
+      - name: rate
+        description: How much of the quote currency one pound buys.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0.5
+                max_value: 3
+      - name: loaded_at
+        description: When the row was loaded into the warehouse.
+        data_tests: [not_null]
