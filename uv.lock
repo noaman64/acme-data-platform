@@ -22,7 +22,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "boto3-stubs", extra = ["s3"] },
+    { name = "boto3-stubs", extra = ["s3", "ssm"] },
     { name = "moto", extra = ["s3"] },
     { name = "mypy" },
     { name = "pytest" },
@@ -39,7 +39,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "boto3-stubs", extras = ["s3"], specifier = ">=1.45.6" },
+    { name = "boto3-stubs", extras = ["s3", "ssm"], specifier = ">=1.45.6" },
     { name = "moto", extras = ["s3"], specifier = ">=5.2.7" },
     { name = "mypy", specifier = ">=2.5.0" },
     { name = "pytest", specifier = ">=9.2.0" },
@@ -172,6 +172,9 @@ wheels = [
 [package.optional-dependencies]
 s3 = [
     { name = "mypy-boto3-s3" },
+]
+ssm = [
+    { name = "mypy-boto3-ssm" },
 ]
 
 [[package]]
@@ -527,6 +530,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/21/3c/640344406c49b13fc17ab8945003f18947c252cda963f0db82cae3790b01/mypy_boto3_s3-1.45.0.tar.gz", hash = "sha256:6b9ec1ff8937e309160d4713094aad2a3d6e38363eaae709186ca36a14fbe7ec", size = 80654, upload-time = "2026-12-14T22:08:23.731Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e5/e9/70c0738f0048a3e0afe6011b6c6d7354a8519beda416ca7c54938c46533a/mypy_boto3_s3-1.45.0-py3-none-any.whl", hash = "sha256:56ba87927cb8b516abdd7bd39e508c67d0bd20cafbf231c70e826f4b3777380c", size = 88177, upload-time = "2026-12-14T22:08:22.437Z" },
+]
+
+[[package]]
+name = "mypy-boto3-ssm"
+version = "1.45.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/8e/9b/25a3b51cd7ccf79ad042a9d73bb3f46cddc66360b19aeb5a7547cb713b1a/mypy_boto3_ssm-1.45.0.tar.gz", hash = "sha256:281eae1de7f22bcfaeaaa44a18f482eec292dbad414042c091982a010ea50f9b", size = 99568, upload-time = "2026-12-14T22:09:26.018Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d2/de/1f5a37a7d7e3ba83ab2f1eeb0e386dbb464215dd89aeb2712cf711042990/mypy_boto3_ssm-1.45.0-py3-none-any.whl", hash = "sha256:e717202e3074a2fe82fa754eae24e5b35bcdda5f5845a2732fcf614c596acf27", size = 101222, upload-time = "2026-12-14T22:09:24.425Z" },
 ]
 
 [[package]]

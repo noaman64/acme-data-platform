@@ -34,20 +34,8 @@ class RawWriter:
         run_id: str,
         records: Iterable[Mapping[str, Any]],
     ) -> Manifest:
-        for name in (source, entity, run_id):
-            if not _SAFE_NAME.fullmatch(name):
-                raise ValueError(f"Not safe to use in a folder name: {name!r}")
-
-        folder = f"raw/{source}/{entity}/dt={window.start:%Y-%m-%d}/{window.label}"
-        lines = [json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in records]
-        files = []
-        if lines:
-            # mtime=0 leaves the time out, so the same records give the same file.
-            body = gzip.compress(("\n".join(lines) + "\n").encode(), mtime=0)
-            key = f"{folder}/run={run_id}/part-00000.jsonl.gz"
-            self._s3.put_object(Bucket=self._bucket, Key=key, Body=body)
-            digest = hashlib.sha256(body).hexdigest()
-            files.append(FileEntry(key=key, rows=len(lines), bytes=len(body), sha256=digest))
+        folder = _folder("raw", source, entity, window, run_id)
+        files = self._put_lines(f"{folder}/run={run_id}/part-00000.jsonl.gz", records)
 
         manifest = Manifest(
             source=source,
@@ -80,3 +68,34 @@ class RawWriter:
             },
         )
         return manifest
+
+    def write_rejected(
+        self,
+        source: str,
+        entity: str,
+        window: Window,
+        run_id: str,
+        rejected: Iterable[Mapping[str, Any]],
+    ) -> None:
+        """Keep rejected records, with the reasons, in quarantine/. They are never loaded."""
+        folder = _folder("quarantine", source, entity, window, run_id)
+        for file in self._put_lines(f"{folder}/run={run_id}/part-00000.jsonl.gz", rejected):
+            log.warning("records rejected", extra={"key": file.key, "rows": file.rows})
+
+    def _put_lines(self, key: str, records: Iterable[Mapping[str, Any]]) -> list[FileEntry]:
+        """Save one record per line, compressed. No records means no file."""
+        lines = [json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in records]
+        if not lines:
+            return []
+        # mtime=0 leaves the time out, so the same records give the same file.
+        body = gzip.compress(("\n".join(lines) + "\n").encode(), mtime=0)
+        self._s3.put_object(Bucket=self._bucket, Key=key, Body=body)
+        digest = hashlib.sha256(body).hexdigest()
+        return [FileEntry(key=key, rows=len(lines), bytes=len(body), sha256=digest)]
+
+
+def _folder(area: str, source: str, entity: str, window: Window, run_id: str) -> str:
+    for name in (source, entity, run_id):
+        if not _SAFE_NAME.fullmatch(name):
+            raise ValueError(f"Not safe to use in a folder name: {name!r}")
+    return f"{area}/{source}/{entity}/dt={window.start:%Y-%m-%d}/{window.label}"
