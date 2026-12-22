@@ -2,7 +2,7 @@
 version: 2
 updates:
   - package-ecosystem: uv
-    directory: /
+    directories: [/, /transform]
     schedule:
       interval: monthly
     # One pull request for all of them, instead of one each.

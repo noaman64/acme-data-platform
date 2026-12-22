@@ -1,0 +1,23 @@
+name: acme
+version: "1.0.0"
+config-version: 2
+profile: acme
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  acme:
+    # Views hold no data: they run the query each time, so they are always up to date.
+    staging:
+      +materialized: view
+      +schema: staging
+    # Tables are saved, so reports that read them are quick.
+    marts:
+      +materialized: table
+      +schema: marts

@@ -1,0 +1,21 @@
+# How dbt connects. The token comes from an environment variable, never from here.
+# DBT_SCHEMA adds a prefix to schema names, to keep work in progress separate.
+acme:
+  target: "{{ env_var('ACME_ENV', 'dev') }}"
+  outputs:
+    dev: &connection
+      type: duckdb
+      path: "md:analytics_dev"
+      schema: "{{ env_var('DBT_SCHEMA', 'main') }}"
+      threads: 4
+      config_options:
+        motherduck_token: "{{ env_var('MOTHERDUCK_TOKEN') }}"
+    uat:
+      <<: *connection
+      path: "md:analytics_uat"
+    prod:
+      <<: *connection
+      path: "md:analytics_prod"
+    ci:
+      <<: *connection
+      path: "md:analytics_ci"
