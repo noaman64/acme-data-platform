@@ -9,7 +9,6 @@ on:
     paths:
       - "infra/envs/**"
       - "infra/modules/**"
-      - ".github/workflows/terraform.yml"
 
 permissions:
   contents: read
@@ -145,6 +144,21 @@ jobs:
           else
             gh api "$comments" -F "body=@$RUNNER_TEMP/comment.md" --silent
           fi
+
+  # The one result that must pass before merging. Skipped previews are fine.
+  terraform-result:
+    if: always() && github.event_name == 'pull_request'
+    needs: [terraform-checks, plan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Stop if a check or preview failed
+        env:
+          CHECKS: ${{ needs.terraform-checks.result }}
+          PLAN: ${{ needs.plan.result }}
+        run: |
+          echo "checks: $CHECKS, previews: $PLAN"
+          [ "$CHECKS" = success ] && { [ "$PLAN" = success ] || [ "$PLAN" = skipped ]; }
 
   apply:
     if: github.event_name == 'push'
