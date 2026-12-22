@@ -1,7 +1,10 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract load dbt-build dbt-check up down tf-plan
+.PHONY: setup lint test warehouse-setup extract load pipeline dbt-build dbt-check up down tf-plan
+
+# How to run dbt, which has its own environment.
+DBT = uv run --directory transform
 
 # Get the project ready after downloading it.
 setup:
@@ -32,8 +35,15 @@ extract:
 load:
 	uv run --env-file .env acme-ingest load --source $(SOURCE) --entity $(ENTITY) --start $(START) --end $(END)
 
+# Collect, load, then build the dbt tables, in the environment named in .env.
+# Takes the same options as extract. Stops if a stage fails.
+pipeline: extract load
+	$(DBT) --env-file ../.env dbt deps
+	$(DBT) --env-file ../.env dbt build
+
+.NOTPARALLEL: pipeline
+
 # Build and test the dbt tables, for example: make dbt-build ENV=dev
-DBT = uv run --directory transform
 dbt-build:
 	$(DBT) --env-file ../.env dbt deps
 	$(DBT) --env-file ../.env dbt build --target $(or $(ENV),dev)
