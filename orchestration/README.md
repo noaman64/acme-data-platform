@@ -32,6 +32,17 @@ Pipeline files only say what runs, when and in what order. The work itself is in
 
 After adding a dbt model, run `make airflow-image` and `make up ENV=dev` again: the list of models is worked out when the image is built.
 
+## Alerts
+
+| Alert | When it is sent |
+|---|---|
+| A step failed | It has used up all its tries |
+| A run is late | `ingest_frankfurter` takes over 6 hours, or `transform_dbt` over 1 hour |
+
+In uat and prod, alerts go to the environment's AWS topic, `acme-dp-<env>-alerts`. Nobody is subscribed to it yet. In dev they are only written to the logs: a failure is in the step's own log, and a late run is in `logs/executor_callbacks/`.
+
+The late alert only covers runs that exist. If Airflow itself is off, nothing is sent. Airflow still calls deadline alerts experimental, so check them after an upgrade.
+
 ## How to test
 
 This checks every pipeline file inside the real image:
