@@ -12,10 +12,17 @@ Python package that collects data from each source, saves it unchanged to S3 and
 | `web_client.py` | Calls web services, and tries again when they fail |
 | `manifest.py` | Lists the files in a batch |
 | `raw_writer.py` | Saves records to S3, then writes the manifest |
+| `checking.py` | Checks each record, and says why any were rejected |
+
+`src/acme_ingestion/sources/` has one file per data source.
 
 ## How to run
 
-Nothing to run yet.
+Collect exchange rates for one day into the environment named in `.env`. `END` is not included:
+
+```bash
+make extract SOURCE=frankfurter ENTITY=rates START=2026-10-01 END=2026-10-02
+```
 
 ## How to test
 
