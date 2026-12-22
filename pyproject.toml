@@ -31,6 +31,8 @@ acme-simulator = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "boto3-stubs[s3]>=1.45.6",
+    "moto[s3]>=5.2.7",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
@@ -53,6 +55,7 @@ select = [
 
 # mypy: checks types.
 [tool.mypy]
+plugins = ["pydantic.mypy"]
 strict = true
 files = ["ingestion", "services"]
 mypy_path = ["ingestion/src", "services/mock_apis/src", "services/simulator/src"]

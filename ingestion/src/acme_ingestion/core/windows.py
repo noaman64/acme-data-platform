@@ -1,0 +1,35 @@
+"""Time windows. Each includes its start but not its end, so they never overlap."""
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+
+
+@dataclass(frozen=True)
+class Window:
+    start: datetime
+    end: datetime
+
+    def __post_init__(self) -> None:
+        for value in (self.start, self.end):
+            if value.utcoffset() != timedelta(0):
+                raise ValueError(f"Window times must be in UTC: {value}")
+        if self.start >= self.end:
+            raise ValueError(f"Window must start before it ends: {self.start} to {self.end}")
+
+    @property
+    def label(self) -> str:
+        """Used in folder names, for example 20261001T000000Z__20261002T000000Z."""
+        pattern = "%Y%m%dT%H%M%SZ"
+        return f"{self.start.strftime(pattern)}__{self.end.strftime(pattern)}"
+
+
+def daily_windows(start: date, end: date) -> Iterator[Window]:
+    """One window per day, from start up to but not including end."""
+    if start >= end:
+        raise ValueError(f"Start must be before end: {start} to {end}")
+    day = datetime.combine(start, time(), tzinfo=UTC)
+    last = datetime.combine(end, time(), tzinfo=UTC)
+    while day < last:
+        yield Window(day, day + timedelta(days=1))
+        day += timedelta(days=1)

@@ -1,0 +1,17 @@
+"""Settings, read from environment variables or the .env file."""
+
+from typing import Literal
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Creating this fails straight away if a required setting is missing or wrong."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
+
+    acme_env: Literal["dev", "uat", "prod"]
+    aws_region: str = "eu-west-2"
+    # SecretStr hides the value if the settings are ever printed. Only loading needs it.
+    motherduck_token: SecretStr | None = None
