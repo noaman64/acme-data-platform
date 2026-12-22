@@ -1,0 +1,187 @@
+# Pull request: check the Terraform code and preview the changes.
+# Merge to main: make the changes in dev, then uat, then prod (after approval).
+name: terraform
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "infra/envs/**"
+      - "infra/modules/**"
+      - ".github/workflows/terraform.yml"
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: eu-west-2
+  TERRAFORM_VERSION: "1.17.3"
+  STATE_BUCKET: acme-dp-tfstate-${{ secrets.AWS_ACCOUNT_ID }}-eu-west-2
+
+jobs:
+  terraform-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+
+      - name: Check the layout
+        run: terraform fmt -check -recursive infra
+
+      - name: Check the code is valid
+        run: |
+          export TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/plugins"
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          for folder in infra/bootstrap infra/envs/*; do
+            echo "$folder"
+            terraform -chdir="$folder" init -backend=false -input=false >/dev/null
+            terraform -chdir="$folder" validate
+          done
+
+      - name: Look for common mistakes
+        run: tflint --recursive --chdir=infra
+
+      # Fixed to one exact copy of the scanner by its fingerprint (0.77.0).
+      - name: Look for security problems
+        run: >
+          docker run --rm -v "$PWD/infra:/infra:ro"
+          aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          config --quiet --severity MEDIUM,HIGH,CRITICAL --exit-code 1 /infra
+
+  plan:
+    # Pull requests from forks and Dependabot can't log in to AWS, so skip them.
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+    needs: terraform-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # log in to AWS without a stored key
+      pull-requests: write # post the preview as a comment
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [dev, uat, prod]
+    defaults:
+      run:
+        working-directory: infra/envs/${{ matrix.env }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/acme-dp-${{ matrix.env }}-gha-plan
+          mask-aws-account-id: true
+
+      - name: Prove that a pull request can't use the deploy role
+        env:
+          ROLE: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/acme-dp-${{ matrix.env }}-gha-deploy
+        run: |
+          token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          echo "::add-mask::$token"
+          if result=$(aws sts assume-role-with-web-identity --role-arn "$ROLE" \
+            --role-session-name should-be-refused --web-identity-token "$token" \
+            --query AssumedRoleUser.Arn --output text 2>&1); then
+            echo "::error::A pull request was able to use the deploy role"
+            exit 1
+          fi
+          grep -q AccessDenied <<<"$result" && echo "Refused, as it should be"
+
+      # Read-only, so it can't lock the state.
+      - name: Preview the changes
+        run: |
+          terraform init -input=false -backend-config="bucket=$STATE_BUCKET" >/dev/null
+          terraform plan -input=false -lock=false -no-color -out="$RUNNER_TEMP/plan" >/dev/null
+          terraform show -no-color "$RUNNER_TEMP/plan" > "$RUNNER_TEMP/plan.txt"
+          grep -E '^(Plan:|No changes)' "$RUNNER_TEMP/plan.txt"
+
+      # Comments are public and GitHub doesn't hide secrets in them.
+      - name: Post the preview on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+          TARGET: ${{ matrix.env }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          marker="<!-- terraform-$TARGET -->"
+          {
+            echo "$marker"
+            echo "### Terraform preview: $TARGET"
+            echo
+            grep -E '^(Plan:|No changes)' "$RUNNER_TEMP/plan.txt"
+            echo
+            echo "<details><summary>Details</summary>"
+            echo
+            echo '```'
+            head -c 60000 "$RUNNER_TEMP/plan.txt"
+            echo
+            echo '```'
+            echo "</details>"
+          } | sed "s/$ACCOUNT_ID/<account>/g" > "$RUNNER_TEMP/comment.md"
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR/comments"
+          id=$(gh api --paginate "$comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$RUNNER_TEMP/comment.md" --silent
+          else
+            gh api "$comments" -F "body=@$RUNNER_TEMP/comment.md" --silent
+          fi
+
+  apply:
+    if: github.event_name == 'push'
+    needs: terraform-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    # One environment at a time, in this order. If one fails, the rest stop.
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        env: [dev, uat, prod]
+    environment: ${{ matrix.env }}
+    concurrency:
+      group: terraform-${{ matrix.env }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infra/envs/${{ matrix.env }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/acme-dp-${{ matrix.env }}-gha-deploy
+          mask-aws-account-id: true
+      - name: Make the changes
+        run: |
+          terraform init -input=false -backend-config="bucket=$STATE_BUCKET" >/dev/null
+          terraform plan -input=false -no-color -out="$RUNNER_TEMP/plan"
+          terraform apply -input=false -no-color "$RUNNER_TEMP/plan"
