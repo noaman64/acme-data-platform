@@ -2,10 +2,25 @@
 
 Terraform code that creates the AWS resources for the dev, uat and prod environments.
 
+- `bootstrap/`: the one-off foundation, applied by hand.
+- `modules/`: building blocks that the other folders share.
+
 ## How to run
 
-Nothing to run yet.
+Sign in with `aws login`, then preview the foundation. This changes nothing:
+
+```bash
+cd infra/bootstrap
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+terraform init -backend-config="bucket=acme-dp-tfstate-$ACCOUNT-eu-west-2"
+terraform plan
+```
+
+Terraform's state (its record of what it has created) is kept in that bucket.
 
 ## How to test
 
-No tests yet.
+```bash
+terraform fmt -check -recursive infra
+trivy config infra
+```
