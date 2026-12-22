@@ -1,0 +1,111 @@
+from collections.abc import Iterator
+from datetime import date
+from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
+
+import duckdb
+import pytest
+from acme_ingestion.core.manifest import Manifest
+from acme_ingestion.core.raw_writer import RawWriter, read_manifest
+from acme_ingestion.core.windows import daily_windows
+from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
+
+from .conftest import BUCKET
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
+
+DAY_1, DAY_2 = daily_windows(date(2026, 10, 1), date(2026, 10, 3))
+RATES: list[dict[str, Any]] = [{"quote": "EUR", "rate": 1.1713}, {"quote": "USD", "rate": 1.3234}]
+
+
+@pytest.fixture
+def db() -> Iterator[duckdb.DuckDBPyConnection]:
+    """An empty database in memory, so MotherDuck is never reached."""
+    with duckdb.connect(":memory:") as connection:
+        connection.execute("ATTACH ':memory:' AS raw_test")
+        yield connection
+
+
+@pytest.fixture
+def loader(db: duckdb.DuckDBPyConnection, s3: "S3Client") -> DuckDBLoader:
+    return DuckDBLoader(db, "raw_test", s3, BUCKET)
+
+
+def collect(s3: "S3Client", run_id: str, records: list[dict[str, Any]], day: Any = DAY_1) -> None:
+    RawWriter(s3, BUCKET, code_version="test").write("frankfurter", "rates", day, run_id, records)
+
+
+def manifest(s3: "S3Client", day: Any = DAY_1) -> Manifest:
+    return read_manifest(s3, BUCKET, "frankfurter", "rates", day)
+
+
+def rows(db: duckdb.DuckDBPyConnection, query: str) -> list[Any]:
+    return db.execute(query).fetchall()
+
+
+STORED = """SELECT record->>'quote', (record->>'rate')::DOUBLE, _run_id
+            FROM raw_test.frankfurter.rates ORDER BY ALL"""
+STATUSES = "SELECT status, rows_loaded FROM raw_test.ops.ingestion_runs ORDER BY recorded_at"
+
+
+def test_loads_a_batch(s3: "S3Client", db: duckdb.DuckDBPyConnection, loader: DuckDBLoader) -> None:
+    collect(s3, "run1", RATES)
+    assert loader.load_batch(manifest(s3)) == 2
+    assert rows(db, STORED) == [("EUR", 1.1713, "run1"), ("USD", 1.3234, "run1")]
+    assert rows(db, STATUSES) == [("loaded", 2)]
+
+
+def test_repeating_a_day_replaces_it(
+    s3: "S3Client", db: duckdb.DuckDBPyConnection, loader: DuckDBLoader
+) -> None:
+    collect(s3, "other-day", RATES, DAY_2)
+    loader.load_batch(manifest(s3, DAY_2))
+    for run_id in ("run1", "run2", "run3"):
+        collect(s3, run_id, RATES)
+        loader.load_batch(manifest(s3))
+    assert [row[2] for row in rows(db, STORED)] == ["other-day", "run3", "other-day", "run3"]
+
+
+def test_an_empty_batch_clears_the_earlier_copy(
+    s3: "S3Client", db: duckdb.DuckDBPyConnection, loader: DuckDBLoader
+) -> None:
+    collect(s3, "run1", RATES)
+    loader.load_batch(manifest(s3))
+    collect(s3, "run2", [])
+    assert loader.load_batch(manifest(s3)) == 0
+    assert rows(db, STORED) == []
+
+
+def test_a_failed_load_keeps_the_earlier_copy(
+    s3: "S3Client", db: duckdb.DuckDBPyConnection, loader: DuckDBLoader
+) -> None:
+    collect(s3, "run1", RATES)
+    loader.load_batch(manifest(s3))
+    collect(s3, "run2", RATES)
+    # Fails after the old rows were deleted, so only the rollback can save them.
+    with patch.object(loader, "_insert", side_effect=OSError), pytest.raises(OSError):
+        loader.load_batch(manifest(s3))
+    assert [row[2] for row in rows(db, STORED)] == ["run1", "run1"]
+    assert rows(db, STATUSES) == [("loaded", 2), ("failed", 0)]
+
+
+def test_a_changed_file_is_refused(
+    s3: "S3Client", db: duckdb.DuckDBPyConnection, loader: DuckDBLoader
+) -> None:
+    collect(s3, "run1", RATES)
+    batch = manifest(s3)
+    s3.put_object(Bucket=BUCKET, Key=batch.files[0].key, Body=b"changed")
+    with pytest.raises(ValueError, match="does not match"):
+        loader.load_batch(batch)
+    assert rows(db, STORED) == []
+
+
+def test_a_day_never_collected_is_an_error(s3: "S3Client") -> None:
+    with pytest.raises(s3.exceptions.NoSuchKey):
+        manifest(s3, DAY_2)
+
+
+def test_unsafe_names_are_refused(loader: DuckDBLoader) -> None:
+    with pytest.raises(ValueError, match="name in SQL"):
+        loader.ensure_raw_table("x; drop table y", "rates")

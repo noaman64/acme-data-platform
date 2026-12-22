@@ -14,7 +14,7 @@ Python package that collects data from each source, saves it unchanged to S3 and
 | `raw_writer.py` | Saves records to S3, then writes the manifest |
 | `checking.py` | Checks each record, and says why any were rejected |
 
-`src/acme_ingestion/sources/` has one file per data source.
+`src/acme_ingestion/sources/` has one file per data source. `src/acme_ingestion/loaders/` copies saved files into the warehouse.
 
 ## How to run
 
@@ -24,10 +24,16 @@ Collect exchange rates for one day into the environment named in `.env`. `END` i
 make extract SOURCE=frankfurter ENTITY=rates START=2026-10-01 END=2026-10-02
 ```
 
+Then load it into the warehouse. Loading a day again replaces it:
+
+```bash
+make load SOURCE=frankfurter ENTITY=rates START=2026-10-01 END=2026-10-02
+```
+
 ## How to test
 
 ```bash
 make test
 ```
 
-The tests use a pretend S3 and pretend web services, so they never reach the real ones.
+The tests use a pretend S3, pretend web services and a database in memory, so they never reach the real ones.

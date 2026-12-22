@@ -4,10 +4,11 @@ import pytest
 from acme_ingestion import cli
 
 
-def test_passes_the_options_on(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("command", ["extract", "load"])
+def test_passes_the_options_on(monkeypatch: pytest.MonkeyPatch, command: str) -> None:
     calls: list[tuple[object, ...]] = []
-    monkeypatch.setattr(cli, "extract", lambda *options: calls.append(options))
-    options = "extract --source frankfurter --entity rates --start 2026-10-01 --end 2026-10-02"
+    monkeypatch.setattr(cli, command, lambda *options: calls.append(options))
+    options = f"{command} --source frankfurter --entity rates --start 2026-10-01 --end 2026-10-02"
     assert cli.main(options.split()) == 0
     assert calls == [("frankfurter", "rates", date(2026, 10, 1), date(2026, 10, 2))]
 
