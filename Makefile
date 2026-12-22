@@ -1,0 +1,24 @@
+# Short names for common commands. Run them as "make test", "make lint" and so on.
+# The indented lines must start with a Tab, not spaces.
+
+.PHONY: setup lint test up down dbt-build tf-plan
+
+# Get the project ready after downloading it.
+setup:
+	uv sync --locked
+	uv tool install pre-commit
+	pre-commit install
+
+# Check the code without running it.
+lint:
+	uv run ruff check .
+	uv run ruff format --check .
+	uv run mypy
+
+# Run the tests.
+test:
+	uv run pytest
+
+# Placeholders, filled in by later phases.
+up down dbt-build tf-plan:
+	@echo "make $@ is not built yet" && exit 1
