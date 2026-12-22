@@ -5,7 +5,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from airflow.sdk import Asset, dag
+from acme_ingestion import alerts
+from airflow.sdk import Asset, DeadlineAlert, DeadlineReference, SyncCallback, dag
 from cosmos import DbtTaskGroup, ExecutionConfig, ProfileConfig, ProjectConfig, RenderConfig
 from cosmos.constants import InvocationMode, LoadMode, TestBehavior
 from cosmos.operators.local import DbtSourceLocalOperator
@@ -41,11 +42,18 @@ dbt_options: dict[str, Any] = {
     schedule=[Asset("raw.frankfurter.rates")],
     catchup=False,
     max_active_runs=1,
+    # The rates are due by 06:00 UTC, so the tables are ready by 07:00.
+    deadline=DeadlineAlert(
+        reference=DeadlineReference.DAGRUN_QUEUED_AT,
+        interval=timedelta(hours=1),
+        callback=SyncCallback(alerts.run_late),
+    ),
     default_args={
         "owner": "data-platform",
         "retries": 2,
         "retry_delay": timedelta(minutes=1),
         "execution_timeout": timedelta(minutes=15),
+        "on_failure_callback": alerts.task_failed,
     },
     tags=["transform", "dbt"],
     doc_md="""

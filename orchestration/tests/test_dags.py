@@ -24,10 +24,12 @@ def test_every_pipeline_follows_the_rules(dags: DagBag) -> None:
     for name, dag in dags.dags.items():
         assert dag.tags, f"{name} has no tags"
         assert dag.doc_md, f"{name} has no description"
+        assert dag.deadline, f"{name} could be late without anyone knowing"
         for task in dag.tasks:
             assert task.owner == "data-platform", f"{task.task_id} in {name} has no owner"
             assert task.retries >= 1, f"{task.task_id} in {name} never tries again"
             assert task.execution_timeout, f"{task.task_id} in {name} could run forever"
+            assert task.on_failure_callback, f"{task.task_id} in {name} fails silently"
 
 
 def test_files_load_quickly() -> None:

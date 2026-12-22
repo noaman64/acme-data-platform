@@ -12,6 +12,8 @@ x-airflow: &airflow
     AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    # Used for the log links in alerts.
+    AIRFLOW__API__BASE_URL: http://localhost:${AIRFLOW_PORT:-8080}
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://api-server:8080/execution/
     # This database is reachable only from these containers, so the password is not a secret.
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:airflow@postgres/airflow

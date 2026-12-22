@@ -3,7 +3,16 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from airflow.sdk import Asset, Connection, dag, task
+from acme_ingestion import alerts
+from airflow.sdk import (
+    Asset,
+    Connection,
+    DeadlineAlert,
+    DeadlineReference,
+    SyncCallback,
+    dag,
+    task,
+)
 from airflow.timetables.interval import CronDataIntervalTimetable
 
 # Marked as updated at the end, so pipelines that need this data know to run.
@@ -18,6 +27,13 @@ RATES = Asset("raw.frankfurter.rates")
     # Also run any days missed while Airflow was off.
     catchup=True,
     max_active_runs=3,
+    # Runs start at midnight UTC, so this means by 06:00. Counted from when the run was
+    # created, not the day it covers, or every catch-up run would count as late.
+    deadline=DeadlineAlert(
+        reference=DeadlineReference.DAGRUN_QUEUED_AT,
+        interval=timedelta(hours=6),
+        callback=SyncCallback(alerts.run_late),
+    ),
     default_args={
         "owner": "data-platform",
         "retries": 3,
@@ -26,6 +42,7 @@ RATES = Asset("raw.frankfurter.rates")
         "retry_exponential_backoff": True,
         "max_retry_delay": timedelta(minutes=10),
         "execution_timeout": timedelta(minutes=5),
+        "on_failure_callback": alerts.task_failed,
     },
     tags=["ingest", "frankfurter"],
     doc_md="""
