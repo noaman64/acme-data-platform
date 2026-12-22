@@ -1,0 +1,114 @@
+# One copy of Airflow. Start it with "make up ENV=dev", which fills in the
+# secrets from AWS. Nothing secret is written here.
+
+x-airflow: &airflow
+  image: ${AIRFLOW_IMAGE:-acme-airflow:local}
+  # Your own user number, so the containers can read the AWS files below.
+  user: "${AIRFLOW_UID:-1000}:0"
+  restart: unless-stopped
+  environment: &airflow-environment
+    ACME_ENV: ${ACME_ENV:?set in envs/<env>.env}
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://api-server:8080/execution/
+    # This database is reachable only from these containers, so the password is not a secret.
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:airflow@postgres/airflow
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    # Encrypts saved logins, and signs the passes that tasks use. Must match in every container.
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?start with make up}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?start with make up}
+    AIRFLOW__API_AUTH__JWT_ISSUER: acme-${ACME_ENV}
+    # Look up logins and variables in AWS, under this environment's own path.
+    AIRFLOW__SECRETS__BACKEND: airflow.providers.amazon.aws.secrets.systems_manager.SystemsManagerParameterStoreBackend
+    AIRFLOW__SECRETS__BACKEND_KWARGS: >-
+      {"connections_prefix": "/acme-dp/${ACME_ENV}/airflow/connections",
+      "variables_prefix": "/acme-dp/${ACME_ENV}/airflow/variables",
+      "config_prefix": null}
+    AIRFLOW__SECRETS__USE_CACHE: "true"
+    AWS_PROFILE: ${AWS_PROFILE:?set in envs/<env>.env}
+    AWS_CONFIG_FILE: /aws/config
+    AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+    AWS_DEFAULT_REGION: eu-west-2
+  volumes:
+    - ${AIRFLOW_AWS_FOLDER:-~/.aws-acme-airflow}:/aws:ro
+    - logs:/opt/airflow/logs
+  depends_on: &needs-setup
+    postgres:
+      condition: service_healthy
+    setup:
+      condition: service_completed_successfully
+
+services:
+  postgres: # Airflow's own records: what ran, when, and how it went
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+
+  setup: # Runs once at the start: prepares the database and your login, then stops
+    <<: *airflow
+    restart: "no"
+    environment:
+      <<: *airflow-environment
+      ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?start with make up}
+    command:
+      - bash
+      - -euc
+      - |
+        airflow db migrate
+        airflow users create --role Admin --username admin --password "$$ADMIN_PASSWORD" \
+          --firstname Admin --lastname User --email admin@example.com
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  scheduler: # Decides what runs and when, and runs it
+    <<: *airflow
+    command: scheduler
+    healthcheck: &job-check
+      test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  dag-processor: # Reads the pipeline files
+    <<: *airflow
+    command: dag-processor
+    healthcheck:
+      <<: *job-check
+      test: ["CMD-SHELL", 'airflow jobs check --job-type DagProcessorJob --hostname "$${HOSTNAME}"']
+      timeout: 30s
+
+  triggerer: # Looks after tasks that are only waiting for something
+    <<: *airflow
+    command: triggerer
+    healthcheck:
+      <<: *job-check
+      test: ["CMD-SHELL", 'airflow jobs check --job-type TriggererJob --hostname "$${HOSTNAME}"']
+      timeout: 30s
+
+  api-server: # The website, and what tasks report back to
+    <<: *airflow
+    command: api-server
+    ports:
+      # 127.0.0.1 means only this computer can open it.
+      - "127.0.0.1:${AIRFLOW_PORT:-8080}:8080"
+    healthcheck:
+      <<: *job-check
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
+
+volumes:
+  database:
+  logs:

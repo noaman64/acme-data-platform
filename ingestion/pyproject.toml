@@ -4,13 +4,14 @@ version = "0.1.0"
 description = "Collects data from each source and loads it into the warehouse"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
+# The oldest versions that work, because Airflow needs slightly older ones than the latest.
 dependencies = [
-    "boto3>=1.45.6",
+    "boto3>=1.43",
     # Fixed, because MotherDuck supports only certain versions.
     "duckdb==2.0.1",
-    "httpx>=0.29.0",
-    "pydantic>=2.14.4",
-    "pydantic-settings>=2.16.4",
+    "httpx>=0.28",
+    "pydantic>=2.12",
+    "pydantic-settings>=2.12",
 ]
 
 [project.scripts]

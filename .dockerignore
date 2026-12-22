@@ -1,0 +1,12 @@
+# Send Docker only what the Airflow image needs. This also keeps .env out of it.
+*
+!ingestion/pyproject.toml
+!ingestion/README.md
+!ingestion/src
+!orchestration/dags
+!transform
+transform/.venv
+transform/target
+transform/logs
+transform/dbt_packages
+**/__pycache__

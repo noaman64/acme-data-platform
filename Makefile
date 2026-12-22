@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract load pipeline dbt-build dbt-check up down tf-plan
+.PHONY: setup lint test warehouse-setup extract load pipeline dbt-build dbt-check airflow-image up down tf-plan
 
 # How to run dbt, which has its own environment.
 DBT = uv run --directory transform
@@ -53,6 +53,17 @@ dbt-check:
 	MOTHERDUCK_TOKEN=unused $(DBT) dbt deps
 	MOTHERDUCK_TOKEN=unused $(DBT) dbt parse --warn-error
 
-# Placeholders, filled in by later phases.
-up down tf-plan:
+# Build the Airflow image, which every environment uses.
+airflow-image:
+	docker build -f orchestration/Dockerfile --build-arg CODE_VERSION=$$(git describe --always --dirty) -t acme-airflow:local .
+
+# Start or stop Airflow, for example: make up ENV=dev
+up:
+	./scripts/airflow.sh up $(ENV)
+
+down:
+	./scripts/airflow.sh down $(ENV)
+
+# A placeholder, filled in later.
+tf-plan:
 	@echo "make $@ is not built yet" && exit 1

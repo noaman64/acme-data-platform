@@ -4,8 +4,23 @@ Airflow, which schedules the pipelines and retries failures. The data collection
 
 ## How to run
 
-Nothing to run yet.
+You need Docker, `aws` and the profiles in `~/.aws-acme-airflow`. Build the image once, and again whenever the code changes:
+
+```bash
+make airflow-image
+make up ENV=dev
+```
+
+Then open <http://localhost:8080> and sign in as `admin`. This prints the password:
+
+```bash
+aws ssm get-parameter --with-decryption --name /acme-dp/dev/airflow/internal/admin_password --query Parameter.Value --output text
+```
+
+`make down ENV=dev` stops it and keeps its history.
+
+Secrets are kept encrypted in AWS Parameter Store under `/acme-dp/<env>/airflow/`, never in files here.
 
 ## How to test
 
-No tests yet.
+`docker compose -p acme-dev ps` should show every part as healthy.

@@ -1,0 +1,19 @@
+# Extra settings for dev only: use the files on this computer instead of the
+# copies in the image, so that changes show up without rebuilding it.
+# uat and prod never use this file.
+
+x-local-files: &local-files
+  environment:
+    # Python looks here before the copy installed in the image.
+    PYTHONPATH: /opt/airflow/ingestion/src
+  volumes:
+    - ./dags:/opt/airflow/dags:ro
+    - ../ingestion/src:/opt/airflow/ingestion/src:ro
+    - ../transform/models:/opt/airflow/transform/models:ro
+    - ../transform/macros:/opt/airflow/transform/macros:ro
+
+services:
+  scheduler: *local-files
+  dag-processor: *local-files
+  triggerer: *local-files
+  api-server: *local-files
