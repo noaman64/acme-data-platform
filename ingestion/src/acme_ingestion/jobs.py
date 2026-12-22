@@ -4,6 +4,7 @@ import os
 import subprocess
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import uuid4
 
 import boto3
@@ -37,10 +38,11 @@ def code_version() -> str:
         return "unknown"
 
 
-def lake_bucket(settings: Settings) -> str:
+def read_setting(settings: Settings, name: str) -> str:
+    """A setting that Terraform saved in AWS, such as a bucket name."""
     ssm = boto3.client("ssm", region_name=settings.aws_region)
-    name = f"/acme-dp/{settings.acme_env}/config/lake_bucket"
-    return ssm.get_parameter(Name=name)["Parameter"]["Value"]
+    path = f"/acme-dp/{settings.acme_env}/config/{name}"
+    return ssm.get_parameter(Name=path)["Parameter"]["Value"]
 
 
 def extract(source: str, entity: str, windows: Iterable[Window]) -> list[str]:
@@ -48,7 +50,7 @@ def extract(source: str, entity: str, windows: Iterable[Window]) -> list[str]:
     base_url, extractor = EXTRACTORS[source, entity]
     settings = Settings()
     s3 = boto3.client("s3", region_name=settings.aws_region)
-    writer = RawWriter(s3, lake_bucket(settings), code_version=code_version())
+    writer = RawWriter(s3, read_setting(settings, "lake_bucket"), code_version=code_version())
     run_id = make_run_id()
     manifests = []
     with WebClient(base_url, min_interval=0.2) as client:
@@ -62,7 +64,7 @@ def load(manifests: Iterable[str], motherduck_token: str) -> int:
     """Copy collected data from S3 into the warehouse. Returns the number of rows."""
     settings = Settings()
     s3 = boto3.client("s3", region_name=settings.aws_region)
-    bucket = lake_bucket(settings)
+    bucket = read_setting(settings, "lake_bucket")
     with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
         loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
         return sum(loader.load_batch(read_manifest(s3, bucket, key)) for key in manifests)
@@ -72,8 +74,22 @@ def validate(manifests: Iterable[str], motherduck_token: str) -> None:
     """Check the warehouse holds exactly the rows that were collected."""
     settings = Settings()
     s3 = boto3.client("s3", region_name=settings.aws_region)
-    bucket = lake_bucket(settings)
+    bucket = read_setting(settings, "lake_bucket")
     with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
         loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
         for key in manifests:
             loader.check_batch(read_manifest(s3, bucket, key))
+
+
+def save_dbt_results(folder: Path, name: str) -> list[str]:
+    """Copy dbt's record of a run to the artifacts bucket. Returns the files saved."""
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    bucket = read_setting(settings, "artifacts_bucket")
+    saved = []
+    for file in ("manifest.json", "run_results.json", "sources.json"):
+        if (folder / file).exists():
+            key = f"dbt/{name}/{file}"
+            s3.put_object(Bucket=bucket, Key=key, Body=(folder / file).read_bytes())
+            saved.append(key)
+    return saved

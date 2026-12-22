@@ -1,6 +1,7 @@
 """Collects the day's exchange rates and loads them into the warehouse."""
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from airflow.sdk import Asset, Connection, dag, task
 from airflow.timetables.interval import CronDataIntervalTimetable
@@ -34,7 +35,8 @@ RATES = Asset("raw.frankfurter.rates")
     `raw_<env>.frankfurter.rates`. Weekends and holidays have no new rates, so those runs load
     nothing. That is normal.
 
-    Any day can be run again safely: it replaces that day's data.
+    Any day can be run again safely: it replaces that day's data. A run started by hand without
+    a date collects the last full day.
     """,
 )
 def ingest_frankfurter() -> None:
@@ -43,11 +45,20 @@ def ingest_frankfurter() -> None:
 
     # The pool lets only one task call the service at a time.
     @task(pool="frankfurter_api")
-    def extract(data_interval_start: datetime, data_interval_end: datetime) -> list[str]:
+    def extract(
+        data_interval_start: datetime | None = None,
+        data_interval_end: datetime | None = None,
+        dag_run: Any = None,
+    ) -> list[str]:
         from acme_ingestion import jobs
-        from acme_ingestion.core.windows import Window
+        from acme_ingestion.core.windows import Window, last_full_day
 
-        window = Window(data_interval_start, data_interval_end)
+        if data_interval_start and data_interval_end:
+            window = Window(data_interval_start, data_interval_end)
+        else:
+            # Runs started by hand have no period. This time is fixed when the run is
+            # created, so trying again later still collects the same day.
+            window = last_full_day(dag_run.run_after)
         return jobs.extract("frankfurter", "rates", [window])
 
     @task(pool="warehouse_load")

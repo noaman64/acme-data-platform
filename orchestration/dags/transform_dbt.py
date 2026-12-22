@@ -1,0 +1,90 @@
+"""Builds and tests the dbt tables whenever new raw data arrives."""
+
+import os
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from airflow.sdk import Asset, dag
+from cosmos import DbtTaskGroup, ExecutionConfig, ProfileConfig, ProjectConfig, RenderConfig
+from cosmos.constants import InvocationMode, LoadMode, TestBehavior
+from cosmos.operators.local import DbtSourceLocalOperator
+
+PROJECT = Path("/opt/airflow/transform")
+DBT = "/opt/airflow/dbt_venv/bin/dbt"
+
+
+def save_results(project_dir: str, context: Any, **_: Any) -> None:
+    """Keep dbt's own record of each step in S3."""
+    from acme_ingestion import jobs
+
+    task = context["ti"]
+    jobs.save_dbt_results(Path(project_dir) / "target", f"{task.run_id}/{task.task_id}")
+
+
+profile = ProfileConfig(
+    profile_name="acme",
+    target_name=os.environ.get("ACME_ENV", "dev"),
+    profiles_yml_filepath=PROJECT / "profiles.yml",
+)
+dbt_options: dict[str, Any] = {
+    # Filled in from AWS when each step runs. Airflow hides it in logs and on the website.
+    "env": {"MOTHERDUCK_TOKEN": "{{ conn.acme_warehouse.password }}"},
+    "append_env": True,
+    "install_deps": False,  # already in the image
+    "callback": save_results,
+}
+
+
+@dag(
+    # Runs when ingest_frankfurter marks its data as updated, not at a set time.
+    schedule=[Asset("raw.frankfurter.rates")],
+    catchup=False,
+    max_active_runs=1,
+    default_args={
+        "owner": "data-platform",
+        "retries": 2,
+        "retry_delay": timedelta(minutes=1),
+        "execution_timeout": timedelta(minutes=15),
+    },
+    tags=["transform", "dbt"],
+    doc_md="""
+    ### Build the dbt tables
+
+    Each dbt model is its own step, which builds the table and then runs its tests. If a test
+    fails, the tables that depend on it are not rebuilt and keep their last good version.
+
+    The last step checks that raw data is still arriving.
+    """,
+)
+def transform_dbt() -> None:
+    build = DbtTaskGroup(
+        group_id="build",
+        project_config=ProjectConfig(
+            manifest_path=PROJECT / "target" / "manifest.json", project_name="acme"
+        ),
+        profile_config=profile,
+        execution_config=ExecutionConfig(
+            dbt_project_path=PROJECT,
+            dbt_executable_path=DBT,
+            invocation_mode=InvocationMode.SUBPROCESS,
+        ),
+        render_config=RenderConfig(
+            load_method=LoadMode.DBT_MANIFEST,
+            test_behavior=TestBehavior.BUILD,
+            emit_datasets=False,
+        ),
+        operator_args=dbt_options,
+    )
+    freshness = DbtSourceLocalOperator(
+        task_id="check_freshness",
+        project_dir=str(PROJECT),
+        profile_config=profile,
+        dbt_executable_path=DBT,
+        invocation_mode=InvocationMode.SUBPROCESS,
+        **dbt_options,
+    )
+    build >> freshness
+
+
+transform_dbt()
