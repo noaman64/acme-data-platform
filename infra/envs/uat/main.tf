@@ -66,6 +66,7 @@ module "config" {
     region             = local.region
     lake_bucket        = module.data_lake.lake_bucket
     artifacts_bucket   = module.data_lake.artifacts_bucket
+    alerts_topic_arn   = module.alerts.topic_arn
     raw_database       = "raw_${local.env}"
     analytics_database = "analytics_${local.env}"
   }
