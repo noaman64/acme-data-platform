@@ -33,3 +33,9 @@ def daily_windows(start: date, end: date) -> Iterator[Window]:
     while day < last:
         yield Window(day, day + timedelta(days=1))
         day += timedelta(days=1)
+
+
+def last_full_day(moment: datetime) -> Window:
+    """The last whole UTC day that had ended by this moment."""
+    end = moment.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    return Window(end - timedelta(days=1), end)

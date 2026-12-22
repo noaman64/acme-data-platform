@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
-from acme_ingestion.core.windows import Window, daily_windows
+from acme_ingestion.core.windows import Window, daily_windows, last_full_day
 
 
 def test_days_have_no_gaps_or_overlaps() -> None:
@@ -25,3 +25,10 @@ def test_empty_range_is_an_error() -> None:
 def test_times_must_be_utc(zone: timezone | None) -> None:
     with pytest.raises(ValueError, match="UTC"):
         Window(datetime(2026, 10, 1, tzinfo=zone), datetime(2026, 10, 2, tzinfo=zone))
+
+
+@pytest.mark.parametrize("hour", [0, 21])
+def test_last_full_day(hour: int) -> None:
+    window = last_full_day(datetime(2026, 12, 22, hour, tzinfo=UTC))
+    assert window.start == datetime(2026, 12, 21, tzinfo=UTC)
+    assert window.end == datetime(2026, 12, 22, tzinfo=UTC)

@@ -26,8 +26,11 @@ Secrets are kept encrypted in AWS Parameter Store under `/acme-dp/<env>/airflow/
 | Pipeline | What it does |
 |---|---|
 | `ingest_frankfurter` | Every day, collects the exchange rates, loads them and checks them |
+| `transform_dbt` | Whenever new rates arrive, builds and tests the dbt tables, one step per table |
 
 Pipeline files only say what runs, when and in what order. The work itself is in `ingestion/` and `transform/`.
+
+After adding a dbt model, run `make airflow-image` and `make up ENV=dev` again: the list of models is worked out when the image is built.
 
 ## How to test
 

@@ -51,3 +51,17 @@ def test_rates_steps_run_in_order(dags: DagBag) -> None:
     dag = dags.dags["ingest_frankfurter"]
     assert dag.get_task("load").upstream_task_ids == {"extract"}
     assert "load" in dag.get_task("validate").upstream_task_ids
+
+
+def test_every_dbt_model_has_its_own_step(dags: DagBag) -> None:
+    dag = dags.dags["transform_dbt"]
+    staging = next(t for t in dag.task_ids if "stg_frankfurter__rates" in t)
+    final = next(t for t in dag.task_ids if "fct_exchange_rates" in t)
+    assert staging in dag.get_task(final).upstream_task_ids
+    assert dag.get_task("check_freshness").upstream_task_ids == {final}
+
+
+def test_transform_starts_when_rates_arrive(dags: DagBag) -> None:
+    updated = {asset.name for asset in dags.dags["ingest_frankfurter"].get_task("validate").outlets}
+    condition = dags.dags["transform_dbt"].timetable.asset_condition
+    assert {asset.name for asset in condition.objects} == updated
