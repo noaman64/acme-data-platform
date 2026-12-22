@@ -99,11 +99,8 @@ def manifest_key(source: str, entity: str, window: Window) -> str:
     return f"{_folder('raw', source, entity, window)}/_manifest.json"
 
 
-def read_manifest(
-    s3: "S3Client", bucket: str, source: str, entity: str, window: Window
-) -> Manifest:
+def read_manifest(s3: "S3Client", bucket: str, key: str) -> Manifest:
     """Fails if there is no manifest, which means the batch was never finished."""
-    key = manifest_key(source, entity, window)
     return Manifest.model_validate_json(s3.get_object(Bucket=bucket, Key=key)["Body"].read())
 
 

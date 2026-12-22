@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 import duckdb
 import httpx
-from acme_ingestion.core.raw_writer import RawWriter, read_manifest
+from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifest
 from acme_ingestion.core.web_client import WebClient
 from acme_ingestion.core.windows import daily_windows
 from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
@@ -59,7 +59,9 @@ def run_pipeline(s3: "S3Client", folder: Path, run_id: str) -> tuple[list[Any], 
     with duckdb.connect(str(folder / "raw_local.duckdb")) as db:
         loader = DuckDBLoader(db, "raw_local", s3, BUCKET)
         for window in windows:
-            loader.load_batch(read_manifest(s3, BUCKET, "frankfurter", "rates", window))
+            loader.load_batch(
+                read_manifest(s3, BUCKET, manifest_key("frankfurter", "rates", window))
+            )
         raw = db.execute("SELECT record::VARCHAR FROM frankfurter.rates ORDER BY 1").fetchall()
     dbt(folder, "build")
     with duckdb.connect(str(folder / "analytics_local.duckdb"), read_only=True) as db:

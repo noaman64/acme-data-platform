@@ -21,6 +21,20 @@ aws ssm get-parameter --with-decryption --name /acme-dp/dev/airflow/internal/adm
 
 Secrets are kept encrypted in AWS Parameter Store under `/acme-dp/<env>/airflow/`, never in files here.
 
+## Pipelines
+
+| Pipeline | What it does |
+|---|---|
+| `ingest_frankfurter` | Every day, collects the exchange rates, loads them and checks them |
+
+Pipeline files only say what runs, when and in what order. The work itself is in `ingestion/` and `transform/`.
+
 ## How to test
 
-`docker compose -p acme-dev ps` should show every part as healthy.
+This checks every pipeline file inside the real image:
+
+```bash
+make test-dags
+```
+
+`docker compose -p acme-dev ps` should show every running part as healthy.

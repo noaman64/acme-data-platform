@@ -4,6 +4,7 @@
 !ingestion/README.md
 !ingestion/src
 !orchestration/dags
+!orchestration/tests
 !transform
 transform/.venv
 transform/target

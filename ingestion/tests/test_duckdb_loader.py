@@ -6,7 +6,7 @@ from unittest.mock import patch
 import duckdb
 import pytest
 from acme_ingestion.core.manifest import Manifest
-from acme_ingestion.core.raw_writer import RawWriter, read_manifest
+from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifest
 from acme_ingestion.core.windows import daily_windows
 from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
 
@@ -37,7 +37,7 @@ def collect(s3: "S3Client", run_id: str, records: list[dict[str, Any]], day: Any
 
 
 def manifest(s3: "S3Client", day: Any = DAY_1) -> Manifest:
-    return read_manifest(s3, BUCKET, "frankfurter", "rates", day)
+    return read_manifest(s3, BUCKET, manifest_key("frankfurter", "rates", day))
 
 
 def rows(db: duckdb.DuckDBPyConnection, query: str) -> list[Any]:
@@ -99,6 +99,17 @@ def test_a_changed_file_is_refused(
     with pytest.raises(ValueError, match="does not match"):
         loader.load_batch(batch)
     assert rows(db, STORED) == []
+
+
+def test_check_notices_a_missing_row(
+    s3: "S3Client", db: duckdb.DuckDBPyConnection, loader: DuckDBLoader
+) -> None:
+    collect(s3, "run1", RATES)
+    loader.load_batch(manifest(s3))
+    loader.check_batch(manifest(s3))
+    db.execute("DELETE FROM raw_test.frankfurter.rates WHERE record->>'quote' = 'EUR'")
+    with pytest.raises(ValueError, match="Expected 2 rows"):
+        loader.check_batch(manifest(s3))
 
 
 def test_a_day_never_collected_is_an_error(s3: "S3Client") -> None:
