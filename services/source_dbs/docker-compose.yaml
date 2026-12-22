@@ -35,6 +35,36 @@ services:
       interval: 5s
       retries: 20
 
+  # Keeps the hotels' daily life going. Start it with "make simulator-up", once there is
+  # a history to carry on from.
+  simulator:
+    profiles: [simulator]
+    build:
+      context: ../..
+      dockerfile: services/simulator/Dockerfile
+    image: acme-simulator:local
+    restart: unless-stopped
+    # Passes on Docker's request to stop, so it stops straight away.
+    init: true
+    environment:
+      SOURCE_DBS_HOST: source-dbs
+      SOURCE_DBS_PORT: "5432"
+      SIMULATOR_PASSWORD: ${SIMULATOR_PASSWORD:?}
+    depends_on:
+      source-dbs:
+        condition: service_healthy
+    networks: [shared]
+    mem_limit: 1500m
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: "2"}
+    healthcheck:
+      # The simulator updates this file every few seconds.
+      test: ["CMD-SHELL", "test -n \"$(find /tmp/simulator-alive -mmin -2)\""]
+      interval: 15s
+      retries: 3
+      start_period: 3m
+
 networks:
   shared:
     name: ${SHARED_NETWORK:-acme-shared}

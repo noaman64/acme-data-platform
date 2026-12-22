@@ -152,7 +152,7 @@ class BookingPlatform:
     def _remove(self, booking: Booking) -> Iterator[Change]:
         """An unpaid booking is really deleted, not marked as deleted."""
         saved = self._saved.pop(booking)
-        self._references.pop(booking)
+        self._references.pop(booking, None)
         yield Change("booking", "payments", "delete", (saved.payment_id,), {})
         for line in saved.lines:
             yield Change("booking", "booking_lines", "delete", (line,), {})

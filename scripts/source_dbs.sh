@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts or stops the pretend hotel group's databases, or tests them on a temporary copy.
-# Usage: scripts/source_dbs.sh up|down|test
+# Usage: scripts/source_dbs.sh up|down|simulator-up|simulator-down|test
 set -euo pipefail
 cd "$(dirname "$0")/../services/source_dbs"
 
@@ -28,8 +28,16 @@ case "${1:-}" in
     echo "The source databases are ready on localhost:5433"
     ;;
   down)
-    # Keeps the data.
-    docker compose --project-name acme-sources --env-file .env down
+    # Keeps the data. Stops the simulator too, because it needs the databases.
+    docker compose --project-name acme-sources --env-file .env --profile simulator down
+    ;;
+  simulator-up)
+    # It first works through the past, which takes about a minute.
+    docker compose --project-name acme-sources --env-file .env up --detach --build --wait simulator
+    echo "The simulator is running. It will also start again whenever Docker does"
+    ;;
+  simulator-down)
+    docker compose --project-name acme-sources --env-file .env rm --stop --force simulator
     ;;
   test)
     # A separate copy with its own passwords, port and network, removed afterwards.
@@ -47,7 +55,7 @@ case "${1:-}" in
     (cd ../.. && uv run pytest services/source_dbs/tests)
     ;;
   *)
-    echo "Usage: $0 up|down|test" >&2
+    echo "Usage: $0 up|down|simulator-up|simulator-down|test" >&2
     exit 1
     ;;
 esac

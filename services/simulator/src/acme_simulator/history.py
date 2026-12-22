@@ -18,21 +18,30 @@ from acme_simulator.world import Booking, World
 log = logging.getLogger(__name__)
 
 
-def all_changes(until: datetime) -> Iterator[tuple[datetime, Change]]:
-    """Every change to every system before the given time, oldest first."""
-    answers = Answers()
-    references: dict[Booking, str] = {}
-    # The booking platform goes first, because it makes the references.
-    writers = (BookingPlatform(answers, references), FrontDesk(answers, references))
-    for when, event in World(load_reference()).events(until):
-        for writer in writers:
-            for change in writer.write(when, event):
-                yield when, change
+class Systems:
+    """The pretend world and every system that records it."""
+
+    def __init__(self) -> None:
+        answers = Answers()
+        references: dict[Booking, str] = {}
+        self._world = World(load_reference())
+        # The booking platform goes first, because it makes the references.
+        self._writers = (
+            BookingPlatform(answers, references),
+            FrontDesk(answers, references),
+        )
+
+    def changes(self, until: datetime) -> Iterator[tuple[datetime, Change]]:
+        """Every change since the last call, up to the given time, oldest first."""
+        for when, event in self._world.events(until):
+            for writer in self._writers:
+                for change in writer.write(when, event):
+                    yield when, change
 
 
 def final_rows(until: datetime) -> FinalRows:
     final = FinalRows()
-    for when, change in all_changes(until):
+    for when, change in Systems().changes(until):
         final.apply(when, change)
     return final
 
