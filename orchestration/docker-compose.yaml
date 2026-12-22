@@ -69,6 +69,9 @@ services:
         airflow db migrate
         airflow users create --role Admin --username admin --password "$$ADMIN_PASSWORD" \
           --firstname Admin --lastname User --email admin@example.com
+        # Pools limit how many tasks can use something at the same time.
+        airflow pools set frankfurter_api 1 "Calls to the exchange rate service"
+        airflow pools set warehouse_load 1 "Writes to the raw tables"
     depends_on:
       postgres:
         condition: service_healthy

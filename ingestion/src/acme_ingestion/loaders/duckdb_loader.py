@@ -87,6 +87,17 @@ class DuckDBLoader:
         )
         return rows
 
+    def check_batch(self, manifest: Manifest) -> None:
+        table = self._table(manifest.source, manifest.entity)
+        found = self._db.execute(
+            f"SELECT count(*) FROM {table} WHERE _batch_id = ? AND _run_id = ?",
+            [manifest.batch_id, manifest.run_id],
+        ).fetchone()
+        rows = found[0] if found else 0
+        if rows != manifest.rows:
+            raise ValueError(f"Expected {manifest.rows} rows in {table} but found {rows}")
+        log.info("batch checked", extra={"run_id": manifest.run_id, "rows": rows})
+
     def record_run(self, manifest: Manifest, status: str, rows: int) -> None:
         self._db.execute(
             f"INSERT INTO {self._database}.ops.ingestion_runs "

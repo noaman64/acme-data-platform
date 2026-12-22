@@ -11,7 +11,7 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       # The long codes fix each action to one exact version that can't be changed.
       - name: Download the code
@@ -35,3 +35,7 @@ jobs:
 
       - name: Check the dbt project
         run: make dbt-check
+
+      # Builds the Airflow image first, so this takes a few minutes.
+      - name: Test the Airflow pipelines
+        run: make test-dags

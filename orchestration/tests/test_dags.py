@@ -1,0 +1,53 @@
+"""Checks every pipeline file. Run inside the Airflow image with "make test-dags"."""
+
+import time
+from datetime import UTC, datetime
+
+import pytest
+from airflow.dag_processing.dagbag import DagBag
+from airflow.timetables.interval import CronDataIntervalTimetable
+
+FOLDER = "/opt/airflow/dags"
+
+
+@pytest.fixture(scope="module")
+def dags() -> DagBag:
+    return DagBag(FOLDER)
+
+
+def test_every_file_loads(dags: DagBag) -> None:
+    assert dags.import_errors == {}
+    assert dags.dags
+
+
+def test_every_pipeline_follows_the_rules(dags: DagBag) -> None:
+    for name, dag in dags.dags.items():
+        assert dag.tags, f"{name} has no tags"
+        assert dag.doc_md, f"{name} has no description"
+        for task in dag.tasks:
+            assert task.owner == "data-platform", f"{task.task_id} in {name} has no owner"
+            assert task.retries >= 1, f"{task.task_id} in {name} never tries again"
+            assert task.execution_timeout, f"{task.task_id} in {name} could run forever"
+
+
+def test_files_load_quickly() -> None:
+    """Airflow reads these files often, so slow imports belong inside tasks."""
+    start = time.monotonic()
+    DagBag(FOLDER)
+    assert time.monotonic() - start < 5
+
+
+def test_rates_run_covers_one_whole_day(dags: DagBag) -> None:
+    dag = dags.dags["ingest_frankfurter"]
+    assert isinstance(dag.timetable, CronDataIntervalTimetable)
+    interval = dag.timetable.infer_manual_data_interval(
+        run_after=datetime(2026, 12, 23, 9, tzinfo=UTC)
+    )
+    assert interval.start == datetime(2026, 12, 22, tzinfo=UTC)
+    assert interval.end == datetime(2026, 12, 23, tzinfo=UTC)
+
+
+def test_rates_steps_run_in_order(dags: DagBag) -> None:
+    dag = dags.dags["ingest_frankfurter"]
+    assert dag.get_task("load").upstream_task_ids == {"extract"}
+    assert "load" in dag.get_task("validate").upstream_task_ids

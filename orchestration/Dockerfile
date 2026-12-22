@@ -1,6 +1,6 @@
 # Airflow, our data collection code and the dbt project, in one image.
 # Every environment runs this same image; only the settings differ.
-FROM apache/airflow:3.4.1-python3.12@sha256:b988b8debfe3aa993395fb5d276547e50c0e4dd38f53ecac457cb38586b8e3e7
+FROM apache/airflow:3.4.1-python3.12@sha256:b988b8debfe3aa993395fb5d276547e50c0e4dd38f53ecac457cb38586b8e3e7 AS base
 
 # dbt gets its own Python environment, because its packages clash with Airflow's.
 COPY --chown=airflow:root transform /opt/airflow/transform
@@ -22,5 +22,13 @@ RUN pip install --no-cache-dir \
 
 COPY --chown=airflow:root orchestration/dags /opt/airflow/dags
 
+# Only built by "make test-dags": the build fails if a pipeline test fails.
+FROM base AS test
+RUN pip install --no-cache-dir pytest==9.2.0
+COPY --chown=airflow:root orchestration/tests /opt/airflow/tests
+RUN airflow db migrate && python -m pytest -p no:cacheprovider /opt/airflow/tests
+
+# The image that really runs. It leaves the tests out.
+FROM base AS final
 ARG CODE_VERSION=unknown
 ENV CODE_VERSION=${CODE_VERSION}

@@ -14,5 +14,8 @@ class Loader(Protocol):
     def load_batch(self, manifest: Manifest) -> int:
         """Load a batch, replacing any earlier copy of it. Returns the number of rows."""
 
+    def check_batch(self, manifest: Manifest) -> None:
+        """Fail unless the table holds exactly the batch's rows."""
+
     def record_run(self, manifest: Manifest, status: str, rows: int) -> None:
         """Note the result of a load in ops.ingestion_runs."""
