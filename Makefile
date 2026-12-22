@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract up down dbt-build tf-plan
+.PHONY: setup lint test warehouse-setup extract load up down dbt-build tf-plan
 
 # Get the project ready after downloading it.
 setup:
@@ -27,6 +27,10 @@ warehouse-setup:
 # make extract SOURCE=frankfurter ENTITY=rates START=2026-10-01 END=2026-10-02
 extract:
 	uv run --env-file .env acme-ingest extract --source $(SOURCE) --entity $(ENTITY) --start $(START) --end $(END)
+
+# Load collected data into the warehouse. Takes the same options as extract.
+load:
+	uv run --env-file .env acme-ingest load --source $(SOURCE) --entity $(ENTITY) --start $(START) --end $(END)
 
 # Placeholders, filled in by later phases.
 up down dbt-build tf-plan:

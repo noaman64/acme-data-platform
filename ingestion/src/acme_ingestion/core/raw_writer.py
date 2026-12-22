@@ -34,8 +34,8 @@ class RawWriter:
         run_id: str,
         records: Iterable[Mapping[str, Any]],
     ) -> Manifest:
-        folder = _folder("raw", source, entity, window, run_id)
-        files = self._put_lines(f"{folder}/run={run_id}/part-00000.jsonl.gz", records)
+        folder = _folder("raw", source, entity, window)
+        files = self._put_lines(f"{folder}/run={_safe(run_id)}/part-00000.jsonl.gz", records)
 
         manifest = Manifest(
             source=source,
@@ -51,7 +51,7 @@ class RawWriter:
         # Last on purpose: if anything above fails, the batch is never loaded.
         self._s3.put_object(
             Bucket=self._bucket,
-            Key=f"{folder}/_manifest.json",
+            Key=manifest_key(source, entity, window),
             Body=manifest.model_dump_json(indent=2).encode(),
             ContentType="application/json",
         )
@@ -78,8 +78,9 @@ class RawWriter:
         rejected: Iterable[Mapping[str, Any]],
     ) -> None:
         """Keep rejected records, with the reasons, in quarantine/. They are never loaded."""
-        folder = _folder("quarantine", source, entity, window, run_id)
-        for file in self._put_lines(f"{folder}/run={run_id}/part-00000.jsonl.gz", rejected):
+        folder = _folder("quarantine", source, entity, window)
+        key = f"{folder}/run={_safe(run_id)}/part-00000.jsonl.gz"
+        for file in self._put_lines(key, rejected):
             log.warning("records rejected", extra={"key": file.key, "rows": file.rows})
 
     def _put_lines(self, key: str, records: Iterable[Mapping[str, Any]]) -> list[FileEntry]:
@@ -94,8 +95,24 @@ class RawWriter:
         return [FileEntry(key=key, rows=len(lines), bytes=len(body), sha256=digest)]
 
 
-def _folder(area: str, source: str, entity: str, window: Window, run_id: str) -> str:
-    for name in (source, entity, run_id):
-        if not _SAFE_NAME.fullmatch(name):
-            raise ValueError(f"Not safe to use in a folder name: {name!r}")
-    return f"{area}/{source}/{entity}/dt={window.start:%Y-%m-%d}/{window.label}"
+def manifest_key(source: str, entity: str, window: Window) -> str:
+    return f"{_folder('raw', source, entity, window)}/_manifest.json"
+
+
+def read_manifest(
+    s3: "S3Client", bucket: str, source: str, entity: str, window: Window
+) -> Manifest:
+    """Fails if there is no manifest, which means the batch was never finished."""
+    key = manifest_key(source, entity, window)
+    return Manifest.model_validate_json(s3.get_object(Bucket=bucket, Key=key)["Body"].read())
+
+
+def _folder(area: str, source: str, entity: str, window: Window) -> str:
+    day = f"dt={window.start:%Y-%m-%d}"
+    return f"{area}/{_safe(source)}/{_safe(entity)}/{day}/{window.label}"
+
+
+def _safe(name: str) -> str:
+    if not _SAFE_NAME.fullmatch(name):
+        raise ValueError(f"Not safe to use in a folder name: {name!r}")
+    return name
