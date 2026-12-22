@@ -30,6 +30,12 @@ Then load it into the warehouse. Loading a day again replaces it:
 make load SOURCE=frankfurter ENTITY=rates START=2026-10-01 END=2026-10-02
 ```
 
+To collect, load and build the dbt tables in one go:
+
+```bash
+make pipeline SOURCE=frankfurter ENTITY=rates START=2026-10-01 END=2026-10-02
+```
+
 ## How to test
 
 ```bash
