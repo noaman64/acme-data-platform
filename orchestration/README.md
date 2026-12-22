@@ -19,6 +19,24 @@ aws ssm get-parameter --with-decryption --name /acme-dp/dev/airflow/internal/adm
 
 `make down ENV=dev` stops it and keeps its history.
 
+### Other environments
+
+| Environment | Address |
+|---|---|
+| dev | <http://localhost:8080> |
+| uat | <http://localhost:8081> |
+| prod | <http://localhost:8082> |
+
+Each one is a separate copy with its own history, login, AWS role and databases. Before the first start, create its secrets:
+
+```bash
+./scripts/create_airflow_secrets.sh uat
+```
+
+Then use the same commands with `ENV=uat` or `ENV=prod`. Run one at a time on a laptop, because each copy needs about 3 GB of memory. New copies start with every pipeline paused.
+
+dev reads the pipeline files from your folder. uat and prod only use what is in the image, so build it from an up-to-date `main`.
+
 Secrets are kept encrypted in AWS Parameter Store under `/acme-dp/<env>/airflow/`, never in files here.
 
 ## Pipelines
