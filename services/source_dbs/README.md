@@ -22,7 +22,7 @@ They listen on `localhost:5433`, and on `source-dbs:5432` for containers on the 
 ## Things to know
 
 - **Mistakes are allowed in on purpose**, such as bad emails and unknown codes. The pipelines have to cope with them.
-- **`updated_at` is always set by the database.** The simulator can set a pretend time, with `SET acme.now = '2025-03-01 14:00+00'`, to create past activity.
+- **The database sets `updated_at` on every update**, so a program that forgets can't hide a change.
 - **Each login opens one database**, and can only read it. Only `simulator` can write.
 - **The files in `init/` run once**, on the first start. Changing them does not change a server that already has data.
 - **The booking log is limited to 2 GB.** If a change data capture reader stops for too long, it loses its place and needs a new full copy, but the disk does not fill up.

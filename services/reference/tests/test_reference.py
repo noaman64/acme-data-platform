@@ -1,7 +1,8 @@
+from datetime import date
 from typing import Any
 
 import pytest
-from acme_reference import Reference, load_reference
+from acme_reference import Reference, load_bank_holidays, load_reference
 from pydantic import ValidationError
 
 
@@ -49,3 +50,10 @@ def test_currency_we_cannot_convert_is_refused(data: dict[str, Any]) -> None:
     data["suppliers"][0]["currency"] = "JPY"
     with pytest.raises(ValidationError):
         Reference.model_validate(data)
+
+
+def test_scotland_has_its_own_bank_holidays() -> None:
+    st_andrews_day, christmas = date(2026, 11, 30), date(2026, 12, 25)
+    assert {st_andrews_day, christmas} <= load_bank_holidays("Scotland")
+    assert christmas in load_bank_holidays("Wales")
+    assert st_andrews_day not in load_bank_holidays("Wales")

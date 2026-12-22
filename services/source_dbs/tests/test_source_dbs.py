@@ -7,11 +7,16 @@ from uuid import uuid4
 
 import psycopg
 import pytest
+from acme_simulator import settings
+from acme_simulator.changes import TABLES
+from acme_simulator.history import create_history
+from psycopg import sql
 from psycopg.errors import InsufficientPrivilege
 
 DATABASES = ("booking", "pms", "vendors", "truth")
 EVERY_TABLE = """
-    SELECT format('%I.%I', schemaname, relname), relid FROM pg_stat_user_tables ORDER BY 1
+    SELECT format('%I.%I', schemaname, relname), relid FROM pg_stat_user_tables
+    WHERE schemaname <> 'simulator' ORDER BY 1
 """
 
 
@@ -80,20 +85,8 @@ def test_updated_at_moves_by_itself() -> None:
         row = simulator.execute(
             "SELECT updated_at > created_at FROM accounts WHERE account_id = %s", [account]
         ).fetchone()
+        simulator.execute("DELETE FROM accounts WHERE account_id = %s", [account])
         assert row == (True,)
-
-
-def test_simulator_can_work_in_the_past() -> None:
-    created, changed = datetime(2025, 3, 1, 14, tzinfo=UTC), datetime(2025, 3, 2, 9, tzinfo=UTC)
-    with connect("booking", "simulator") as simulator:
-        simulator.execute("SELECT set_config('acme.now', %s, false)", [created.isoformat()])
-        account = add_account(simulator)
-        simulator.execute("SELECT set_config('acme.now', %s, false)", [changed.isoformat()])
-        simulator.execute("UPDATE accounts SET phone = '1' WHERE account_id = %s", [account])
-        row = simulator.execute(
-            "SELECT created_at, updated_at FROM accounts WHERE account_id = %s", [account]
-        ).fetchone()
-        assert row == (created, changed)
 
 
 def test_every_booking_table_is_followed() -> None:
@@ -123,3 +116,23 @@ def test_deleted_row_reaches_the_change_log() -> None:
     deleted = next(change for change in changes if "DELETE" in change)
     assert account in deleted
     assert "not an email" in deleted
+
+
+def test_simulator_fills_every_database_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "MAX_LEAD_DAYS", 10)
+    until = datetime(2025, 1, 5, tzinfo=UTC)
+    create_history(until)
+    for database, tables in TABLES.items():
+        with connect(database, f"{database}_reader") as reader:
+            for table in tables:
+                row = reader.execute(
+                    sql.SQL("SELECT count(*), max(updated_at) < %s FROM {}").format(
+                        sql.Identifier(table.name)
+                    ),
+                    [until],
+                ).fetchone()
+                assert row is not None
+                assert row[0] > 0, f"{table.name} is empty"
+                assert row[1], f"{table.name} has a change from the future"
+    with pytest.raises(ValueError, match="already has a history"):
+        create_history(until)

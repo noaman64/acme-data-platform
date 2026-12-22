@@ -1,6 +1,12 @@
 -- Runs in every database after its tables exist, so no table can be forgotten.
 
 -- Keep updated_at right on every change, and make it quick to search by.
+CREATE FUNCTION set_updated_at() RETURNS trigger LANGUAGE plpgsql AS
+$$ BEGIN
+    NEW.updated_at := now();
+    RETURN NEW;
+END $$;
+
 DO $$
 DECLARE t record;
 BEGIN
@@ -27,3 +33,13 @@ SELECT format('GRANT USAGE ON SCHEMA %I TO simulator, %I', nspname, :'reader'),
 FROM pg_namespace
 WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'
 \gexec
+
+-- How far the simulator has got, so it can carry on after a stop. The pipelines can't
+-- see this, because it is not part of the pretend system.
+CREATE SCHEMA simulator;
+CREATE TABLE simulator.progress (
+    writer text PRIMARY KEY,
+    written_until timestamptz NOT NULL
+);
+GRANT USAGE ON SCHEMA simulator TO simulator;
+GRANT SELECT, INSERT, UPDATE ON simulator.progress TO simulator;

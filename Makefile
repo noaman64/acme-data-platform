@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract load pipeline dbt-build dbt-check airflow-image test-dags up down sources-up sources-down test-sources tf-plan
+.PHONY: setup lint test warehouse-setup extract load pipeline dbt-build dbt-check airflow-image test-dags up down sources-up sources-down test-sources simulate-history tf-plan
 
 # How to run dbt, which has its own environment.
 DBT = uv run --directory transform
@@ -67,6 +67,10 @@ sources-up:
 
 sources-down:
 	./scripts/source_dbs.sh down
+
+# Fill the empty source databases with everything that happened up to now.
+simulate-history:
+	uv run --env-file services/source_dbs/.env acme-simulate history
 
 # Test the source databases on a temporary copy.
 test-sources:

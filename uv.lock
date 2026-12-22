@@ -93,6 +93,16 @@ requires-dist = [{ name = "pydantic", specifier = ">=2.12" }]
 name = "acme-simulator"
 version = "0.1.0"
 source = { editable = "services/simulator" }
+dependencies = [
+    { name = "acme-reference" },
+    { name = "psycopg", extra = ["binary"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "acme-reference", editable = "services/reference" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+]
 
 [[package]]
 name = "annotated-types"
