@@ -35,6 +35,25 @@ def daily_windows(start: date, end: date) -> Iterator[Window]:
         day += timedelta(days=1)
 
 
+def monthly_windows(start: date, end: date) -> Iterator[Window]:
+    """One window per calendar month, for loading years of history quickly."""
+    if start >= end:
+        raise ValueError(f"Start must be before end: {start} to {end}")
+    while start < end:
+        next_month = (start.replace(day=1) + timedelta(days=32)).replace(day=1)
+        stop = min(next_month, end)
+        yield Window(
+            datetime.combine(start, time(), tzinfo=UTC), datetime.combine(stop, time(), tzinfo=UTC)
+        )
+        start = stop
+
+
+def last_full_hour(moment: datetime) -> Window:
+    """The last whole hour that had ended by this moment."""
+    end = moment.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+    return Window(end - timedelta(hours=1), end)
+
+
 def last_full_day(moment: datetime) -> Window:
     """The last whole UTC day that had ended by this moment."""
     end = moment.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)

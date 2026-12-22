@@ -2,6 +2,7 @@
 
 import gzip
 import hashlib
+import io
 import json
 import logging
 import re
@@ -13,6 +14,7 @@ from acme_ingestion.core.manifest import FileEntry, Manifest, make_batch_id
 from acme_ingestion.core.windows import Window
 
 if TYPE_CHECKING:
+    import pyarrow as pa
     from mypy_boto3_s3 import S3Client
 
 log = logging.getLogger(__name__)
@@ -36,7 +38,28 @@ class RawWriter:
     ) -> Manifest:
         folder = _folder("raw", source, entity, window)
         files = self._put_lines(f"{folder}/run={_safe(run_id)}/part-00000.jsonl.gz", records)
+        return self._finish(source, entity, window, run_id, files)
 
+    def write_table(
+        self, source: str, entity: str, window: Window, run_id: str, table: "pa.Table"
+    ) -> Manifest:
+        """Save a table as Parquet, which keeps each column's exact type.
+
+        An empty table is saved too, because the file still says what the columns are.
+        """
+        # Imported here because only some sources need it.
+        import pyarrow.parquet as pq
+
+        buffer = io.BytesIO()
+        pq.write_table(table, buffer, compression="zstd")
+        folder = _folder("raw", source, entity, window)
+        key = f"{folder}/run={_safe(run_id)}/part-00000.parquet"
+        file = self._put_file(key, buffer.getvalue(), table.num_rows)
+        return self._finish(source, entity, window, run_id, [file])
+
+    def _finish(
+        self, source: str, entity: str, window: Window, run_id: str, files: list[FileEntry]
+    ) -> Manifest:
         manifest = Manifest(
             source=source,
             entity=entity,
@@ -90,9 +113,13 @@ class RawWriter:
             return []
         # mtime=0 leaves the time out, so the same records give the same file.
         body = gzip.compress(("\n".join(lines) + "\n").encode(), mtime=0)
+        return [self._put_file(key, body, len(lines))]
+
+    def _put_file(self, key: str, body: bytes, rows: int) -> FileEntry:
         self._s3.put_object(Bucket=self._bucket, Key=key, Body=body)
-        digest = hashlib.sha256(body).hexdigest()
-        return [FileEntry(key=key, rows=len(lines), bytes=len(body), sha256=digest)]
+        return FileEntry(
+            key=key, rows=rows, bytes=len(body), sha256=hashlib.sha256(body).hexdigest()
+        )
 
 
 def manifest_key(source: str, entity: str, window: Window) -> str:

@@ -65,6 +65,11 @@ files = ["ingestion", "services"]
 mypy_path = ["ingestion/src", "services/mock_apis/src", "services/reference/src", "services/simulator/src"]
 explicit_package_bases = true
 
+# pyarrow does not describe its types.
+[[tool.mypy.overrides]]
+module = "pyarrow.*"
+ignore_missing_imports = true
+
 # pytest: runs the tests.
 [tool.pytest.ini_options]
 testpaths = ["ingestion/tests", "services/reference/tests", "services/simulator/tests"]

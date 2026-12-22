@@ -67,3 +67,15 @@ def test_transform_starts_when_rates_arrive(dags: DagBag) -> None:
     updated = {asset.name for asset in dags.dags["ingest_frankfurter"].get_task("validate").outlets}
     condition = dags.dags["transform_dbt"].timetable.asset_condition
     assert {asset.name for asset in condition.objects} == updated
+
+
+def test_front_desk_run_covers_one_hour(dags: DagBag) -> None:
+    dag = dags.dags["ingest_pms"]
+    interval = dag.timetable.infer_manual_data_interval(
+        run_after=datetime(2026, 12, 23, 9, 20, tzinfo=UTC)
+    )
+    assert interval.start == datetime(2026, 12, 23, 8, tzinfo=UTC)
+    assert interval.end == datetime(2026, 12, 23, 9, tzinfo=UTC)
+    assert dag.catchup, "a missed hour would never be read"
+    assert dag.get_task("load").upstream_task_ids == {"extract"}
+    assert "load" in dag.get_task("validate").upstream_task_ids
