@@ -33,6 +33,9 @@ jobs:
       - name: Run the tests
         run: make test
 
+      - name: Test the source databases
+        run: make test-sources
+
       - name: Check the dbt project
         run: make dbt-check
 
