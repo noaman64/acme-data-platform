@@ -1,0 +1,124 @@
+# The made-up hotel group. Codes are stored by other systems, so never change or reuse one.
+
+[[hotels]]
+code = "EDI"
+name = "Acme Edinburgh"
+region = "Scotland"
+latitude = 55.9533
+longitude = -3.1883
+rooms = { standard = 70, superior = 38, suite = 12 }
+outlets = [
+    { code = "EDI-R1", name = "The Close", kind = "restaurant" },
+    { code = "EDI-B1", name = "The Vault Bar", kind = "bar" },
+]
+
+[[hotels]]
+code = "YRK"
+name = "Acme York"
+region = "Yorkshire and the Humber"
+latitude = 53.9600
+longitude = -1.0873
+rooms = { standard = 58, superior = 26, suite = 6 }
+outlets = [
+    { code = "YRK-R1", name = "The Walls Kitchen", kind = "restaurant" },
+    { code = "YRK-B1", name = "The Ouse Bar", kind = "bar", outdoor_seating = true },
+]
+
+[[hotels]]
+code = "WIN"
+name = "Acme Windermere"
+region = "North West"
+latitude = 54.3807
+longitude = -2.9068
+rooms = { standard = 36, superior = 22, suite = 8 }
+outlets = [
+    { code = "WIN-R1", name = "The Fell Room", kind = "restaurant" },
+    { code = "WIN-B1", name = "The Jetty", kind = "bar", outdoor_seating = true },
+]
+
+[[hotels]]
+code = "BTH"
+name = "Acme Bath"
+region = "South West"
+latitude = 51.3811
+longitude = -2.3590
+rooms = { standard = 44, superior = 24, suite = 10 }
+outlets = [
+    { code = "BTH-R1", name = "The Crescent Table", kind = "restaurant" },
+    { code = "BTH-B1", name = "The Spring Bar", kind = "bar" },
+]
+
+[[hotels]]
+code = "BTN"
+name = "Acme Brighton"
+region = "South East"
+latitude = 50.8225
+longitude = -0.1372
+rooms = { standard = 82, superior = 34, suite = 9 }
+outlets = [
+    { code = "BTN-R1", name = "The Groyne", kind = "restaurant", outdoor_seating = true },
+    { code = "BTN-R2", name = "Pebble Cafe", kind = "restaurant", outdoor_seating = true },
+    { code = "BTN-B1", name = "The Tide Bar", kind = "bar", outdoor_seating = true },
+]
+
+[[hotels]]
+code = "CDF"
+name = "Acme Cardiff"
+region = "Wales"
+latitude = 51.4816
+longitude = -3.1791
+rooms = { standard = 64, superior = 28, suite = 6 }
+outlets = [
+    { code = "CDF-R1", name = "The Arcade Grill", kind = "restaurant" },
+    { code = "CDF-B1", name = "The Taff Bar", kind = "bar" },
+]
+
+# Some suppliers invoice in euros, which is why the exchange rates are needed.
+
+[[suppliers]]
+code = "SUP001"
+name = "Example Fresh Produce"
+category = "food"
+currency = "GBP"
+
+[[suppliers]]
+code = "SUP002"
+name = "Example Meat and Fish"
+category = "food"
+currency = "GBP"
+
+[[suppliers]]
+code = "SUP003"
+name = "Example Dairy and Bakery"
+category = "food"
+currency = "GBP"
+
+[[suppliers]]
+code = "SUP004"
+name = "Example Olive Imports"
+category = "food"
+currency = "EUR"
+
+[[suppliers]]
+code = "SUP005"
+name = "Example Brewery"
+category = "drink"
+currency = "GBP"
+
+[[suppliers]]
+code = "SUP006"
+name = "Example Wine Exports"
+category = "drink"
+currency = "EUR"
+
+[[suppliers]]
+code = "SUP007"
+name = "Example Coffee Roasters"
+category = "drink"
+currency = "EUR"
+
+[[suppliers]]
+code = "SUP008"
+name = "Example Soft Drinks"
+category = "drink"
+currency = "GBP"
