@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from acme_simulator.history import create_history
+from acme_simulator.live import run_live
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -18,9 +19,13 @@ def main(arguments: Sequence[str] | None = None) -> int:
         default=datetime.now(UTC).replace(microsecond=0),
         help="stop at this time, such as 2025-02-01T00:00+00:00. Normally now",
     )
+    commands.add_parser("live", help="carry on from the history in real time, until stopped")
     options = parser.parse_args(arguments)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    if options.command == "live":
+        run_live()
+        return 0
     if options.until.tzinfo is None:
         parser.error("--until needs a time zone, such as +00:00")
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
     create_history(options.until)
     return 0

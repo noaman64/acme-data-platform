@@ -9,7 +9,8 @@ import psycopg
 import pytest
 from acme_simulator import settings
 from acme_simulator.changes import TABLES
-from acme_simulator.history import create_history
+from acme_simulator.history import create_history, final_rows
+from acme_simulator.live import Live
 from psycopg import sql
 from psycopg.errors import InsufficientPrivilege
 
@@ -136,3 +137,27 @@ def test_simulator_fills_every_database_once(monkeypatch: pytest.MonkeyPatch) ->
                 assert row[1], f"{table.name} has a change from the future"
     with pytest.raises(ValueError, match="already has a history"):
         create_history(until)
+
+
+def test_live_run_carries_on_from_the_history(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Needs the history from the test above. Stops and starts again halfway."""
+    monkeypatch.setattr(settings, "MAX_LEAD_DAYS", 10)
+    middle, end = datetime(2025, 1, 6, 9, 30, tzinfo=UTC), datetime(2025, 1, 8, 12, tzinfo=UTC)
+    for until in (middle, end):
+        with Live() as live:
+            live.catch_up(until)
+    expected = final_rows(end)
+    for database, tables in TABLES.items():
+        with connect(database, f"{database}_reader") as reader:
+            for table in tables:
+                rows = expected.rows[database, table.name]
+                columns = [name for name in next(iter(rows.values())) if name != "updated_at"]
+                saved = reader.execute(
+                    sql.SQL("SELECT {} FROM {}").format(
+                        sql.SQL(", ").join(map(sql.Identifier, columns)),
+                        sql.Identifier(table.name),
+                    )
+                ).fetchall()
+                wanted = {tuple(row[column] for column in columns) for row in rows.values()}
+                assert set(saved) == wanted, table.name
+                assert len(saved) == len(wanted), table.name

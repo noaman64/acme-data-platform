@@ -4,19 +4,25 @@ from decimal import Decimal
 
 import pytest
 from acme_simulator import settings
-from acme_simulator.changes import FinalRows
-from acme_simulator.history import all_changes
+from acme_simulator.changes import Change, FinalRows
+from acme_simulator.history import Systems
 from acme_simulator.world import moment
 
 UNTIL = datetime(2025, 3, 1, 12, tzinfo=UTC)
 
 
-def test_a_shorter_history_is_the_start_of_a_longer_one(small_world: pytest.MonkeyPatch) -> None:
-    """So the simulator can stop, start again and carry on as if nothing happened."""
-    longer = list(all_changes(UNTIL))
-    earlier = UNTIL - timedelta(days=10)
-    assert list(all_changes(earlier)) == [change for change in longer if change[0] < earlier]
-    times = [when for when, _ in longer]
+def test_carrying_on_gives_the_same_world(small_world: pytest.MonkeyPatch) -> None:
+    """Stopping, starting and going in uneven steps must not change anything."""
+    all_at_once = list(Systems().changes(UNTIL))
+    systems = Systems()
+    steps: list[tuple[datetime, Change]] = []
+    now = UNTIL - timedelta(days=12, hours=5)
+    while now < UNTIL:
+        steps += systems.changes(now)
+        now += timedelta(hours=7, minutes=13)
+    steps += systems.changes(UNTIL)
+    assert steps == all_at_once
+    times = [when for when, _ in all_at_once]
     assert times == sorted(times)
     assert times[-1] < UNTIL
 
@@ -86,7 +92,7 @@ def test_mistakes_reach_the_front_desk(small_world: pytest.MonkeyPatch) -> None:
     with pytest.MonkeyPatch.context() as patch:
         for mistake in ("UNKNOWN_CODE", "NEGATIVE_QUANTITY", "BROKEN_EMAIL"):
             patch.setattr(settings, mistake, 1)
-        changes = [change for _, change in all_changes(datetime(2024, 12, 27, tzinfo=UTC))]
+        changes = [change for _, change in Systems().changes(datetime(2024, 12, 27, tzinfo=UTC))]
     charges = [c.values for c in changes if (c.table, c.action) == ("folio_charges", "insert")]
     assert charges
     assert all(row["charge_code"] == "ZZ" and row["quantity"] < 0 for row in charges)

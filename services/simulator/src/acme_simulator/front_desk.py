@@ -110,6 +110,7 @@ class FrontDesk:
         if not known or rng.random() < settings.SECOND_PROFILE:
             yield from self._add_guest(booking)
         guest_no = known[-1]
+        reference = self._references.pop(booking, None)  # empty for walk-ins
         unknown_code = rng.random() < settings.UNKNOWN_CODE
         for stay in booking.stays:
             saved = Saved(next(self._numbers["stay"]), guest_no)
@@ -120,7 +121,7 @@ class FrontDesk:
                 stay_no=saved.stay_no,
                 guest_no=guest_no,
                 hotel_code=booking.hotel,
-                booking_ref=self._references.get(booking),
+                booking_ref=reference,
                 group_code=booking.group,
                 status="R",
                 room_type=stay.room_type,

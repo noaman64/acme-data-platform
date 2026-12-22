@@ -166,22 +166,27 @@ class World:
         # For each hotel and room type, when each room is next free.
         self._rooms = {h.code: number_rooms(h) for h in reference.hotels}
         self._people: list[Person] = []
+        self._next_day = settings.OPENING
         self._groups = 0
         self._checks: Counter[str] = Counter()
         self._waiting: list[tuple[datetime, int, Event]] = []
         self._count = 0
 
     def events(self, until: datetime) -> Iterator[tuple[datetime, Event]]:
-        """Everything that happens before the given time, oldest first."""
-        arrival = settings.OPENING
-        last = until.date() + timedelta(days=settings.MAX_LEAD_DAYS + 1)
-        while arrival <= last:
+        """Everything that happens before the given time, oldest first.
+
+        Call it again with a later time to carry on. It plans only as far ahead as it
+        must, so carrying on gives the same world as asking for everything at once.
+        """
+        while True:
+            # Arrivals planned from here on can't cause anything before this.
+            settled = moment(self._next_day - timedelta(days=settings.MAX_LEAD_DAYS), 0)
+            if settled >= until:
+                break
+            yield from self._take(settled)
             for hotel in self._hotels:
-                self._plan_day(hotel, arrival)
-            arrival += DAY
-            # Later arrivals can't cause anything before this.
-            settled = moment(arrival - timedelta(days=settings.MAX_LEAD_DAYS), 0)
-            yield from self._take(min(settled, until))
+                self._plan_day(hotel, self._next_day)
+            self._next_day += DAY
         yield from self._take(until)
 
     def _take(self, until: datetime) -> Iterator[tuple[datetime, Event]]:

@@ -81,6 +81,39 @@ class FinalRows:
             del rows[change.key]
 
 
+def save_change(cursor: psycopg.Cursor[Any], when: datetime, change: Change) -> None:
+    """Make one change in a real database.
+
+    created_at says when it happened. The database sets updated_at to the real time, even
+    when catching up on the past. Otherwise a pipeline that has already read that hour
+    would never see the change.
+    """
+    table = sql.Identifier(change.table)
+    if change.action == "insert":
+        values = dict(change.values)
+        if change.table != "business_dates":
+            values["created_at"] = when
+        command = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+            table,
+            sql.SQL(", ").join(map(sql.Identifier, values)),
+            sql.SQL(", ").join([sql.Placeholder()] * len(values)),
+        )
+        cursor.execute(command, list(values.values()))
+        return
+    names = next(t.key for t in TABLES[change.database] if t.name == change.table)
+    where = sql.SQL(" AND ").join(sql.SQL("{} = %s").format(sql.Identifier(n)) for n in names)
+    if change.action == "update":
+        updates = sql.SQL(", ").join(
+            sql.SQL("{} = %s").format(sql.Identifier(column)) for column in change.values
+        )
+        command = sql.SQL("UPDATE {} SET {} WHERE {}").format(table, updates, where)
+        cursor.execute(command, [*change.values.values(), *change.key])
+    else:
+        cursor.execute(sql.SQL("DELETE FROM {} WHERE {}").format(table, where), change.key)
+    if cursor.rowcount != 1:
+        raise ValueError(f"{change.table} has no row {change.key}, so it can't be changed")
+
+
 def save_history(
     connection: psycopg.Connection[Any],
     database: str,
