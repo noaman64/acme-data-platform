@@ -10,8 +10,8 @@ CREATE TABLE procurement.suppliers (
     name text NOT NULL,
     category text NOT NULL,
     currency text NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE procurement.purchase_orders (
@@ -20,8 +20,8 @@ CREATE TABLE procurement.purchase_orders (
     hotel_code text NOT NULL,
     status text NOT NULL,              -- issued, received, cancelled
     ordered_on date NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE procurement.purchase_order_lines (
@@ -32,8 +32,8 @@ CREATE TABLE procurement.purchase_order_lines (
     unit text NOT NULL,
     quantity numeric(10, 3) NOT NULL,
     unit_price numeric(10, 4) NOT NULL,  -- in the supplier's currency
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now(),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (order_id, line_no)
 );
 
@@ -43,8 +43,8 @@ CREATE TABLE procurement.deliveries (
     order_line_id int NOT NULL REFERENCES procurement.purchase_order_lines ON DELETE CASCADE,
     quantity numeric(10, 3) NOT NULL,
     delivered_on date NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON procurement.deliveries (order_line_id);
 
@@ -56,8 +56,8 @@ CREATE TABLE procurement.invoices (
     currency text NOT NULL,
     invoiced_on date NOT NULL,
     total_amount numeric(12, 2) NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON procurement.invoices (order_id);
 
@@ -68,8 +68,8 @@ CREATE TABLE procurement.invoice_lines (
     quantity numeric(10, 3) NOT NULL,
     unit_price numeric(10, 4) NOT NULL,
     amount numeric(12, 2) NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON procurement.invoice_lines (invoice_id);
 
@@ -82,16 +82,16 @@ CREATE TABLE workforce.employees (
     department text NOT NULL,          -- front desk, housekeeping, kitchen, restaurant
     started_on date NOT NULL,
     left_on date,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE workforce.pay_rates (
     employee_id uuid NOT NULL REFERENCES workforce.employees ON DELETE CASCADE,
     valid_from date NOT NULL,
     hourly_rate numeric(6, 2) NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now(),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (employee_id, valid_from)
 );
 
@@ -102,8 +102,8 @@ CREATE TABLE workforce.shifts (
     hotel_code text NOT NULL,
     starts_at timestamptz NOT NULL,
     ends_at timestamptz NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON workforce.shifts (employee_id);
 
@@ -113,8 +113,8 @@ CREATE TABLE workforce.clock_ins (
     shift_id uuid NOT NULL REFERENCES workforce.shifts ON DELETE CASCADE,
     clocked_in_at timestamptz NOT NULL,
     clocked_out_at timestamptz,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON workforce.clock_ins (shift_id);
 
@@ -129,8 +129,8 @@ CREATE TABLE loyalty.members (
     tier text NOT NULL,                -- bronze, silver, gold
     marketing_consent boolean NOT NULL DEFAULT false,
     consent_changed_at timestamptz,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE loyalty.points (
@@ -139,7 +139,7 @@ CREATE TABLE loyalty.points (
     points int NOT NULL,               -- negative when spent
     reason text NOT NULL,              -- stay, dining, reward
     reference text,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON loyalty.points (member_no);

@@ -8,8 +8,8 @@ CREATE TABLE accounts (
     first_name text,
     last_name text,
     postcode text,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE bookings (
@@ -17,7 +17,7 @@ CREATE TABLE bookings (
     booking_ref text NOT NULL UNIQUE,  -- what the guest is given; the PMS stores it too
     account_id uuid NOT NULL REFERENCES accounts,
     hotel_code text NOT NULL,
-    status text NOT NULL,              -- confirmed, cancelled
+    status text NOT NULL,              -- pending, confirmed, cancelled
     channel text NOT NULL,             -- web, app, phone
     package_code text NOT NULL,        -- RO room only, BB breakfast, DBB dinner too
     group_ref text,                    -- shared by bookings made together
@@ -29,8 +29,8 @@ CREATE TABLE bookings (
     currency text NOT NULL DEFAULT 'GBP',
     cancelled_at timestamptz,
     cancellation_fee numeric(10, 2),
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON bookings (account_id);
 
@@ -43,8 +43,8 @@ CREATE TABLE booking_lines (
     -- The package price per room per night. It covers the room and any meals.
     nightly_price numeric(10, 2) NOT NULL,
     line_amount numeric(10, 2) NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON booking_lines (booking_id);
 
@@ -55,7 +55,7 @@ CREATE TABLE payments (
     method text NOT NULL,              -- card, paypal, voucher
     status text NOT NULL,              -- pending, completed, failed
     amount numeric(10, 2) NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON payments (booking_id);

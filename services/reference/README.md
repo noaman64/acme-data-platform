@@ -4,6 +4,8 @@ The made-up hotels and suppliers, in one file: `src/acme_reference/reference.tom
 
 The hotels are invented. Their map positions are city centres, so the weather is real.
 
+`bank_holidays.toml` holds the official UK bank holidays, from GOV.UK, up to 2029.
+
 ## How to run
 
 ```python

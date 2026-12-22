@@ -1,11 +1,38 @@
 # Simulator
 
-Simulates a hotel group and writes its activity to each source system.
+Acts out the hotels' daily life and writes it to each source system, in that system's own style. The same guest appears in several systems, under different IDs and with slightly different details.
+
+## How it works
+
+1. `world.py` works out each booking's whole story from a fixed random seed: when it was made, whether it was changed or cancelled, the room, the meals and the bill.
+2. The stories are split into events and put in time order.
+3. `booking_platform.py` and `front_desk.py` turn each event into that system's own records.
+4. `answers.py` saves which records are really the same person, to mark the guest matching later.
+
+The same seed always gives the same world, so the simulator can stop, start again and carry on.
+
+`settings.py` holds everything you can adjust, such as prices and how often things go wrong. They are estimates, not measurements of a real company. Changing them changes the whole history.
+
+## Mistakes made on purpose
+
+- Missing or broken emails, misspelled names, and phone numbers written in different ways
+- Second guest records for the same person, some merged later, which really deletes a row
+- Unknown codes and negative quantities
+- Unpaid bookings that are deleted after an hour
+
+Nobody in it is real. The email addresses end in `example.com`, `.org` or `.net`, which can't receive mail, and the postcodes have endings that are never used.
 
 ## How to run
 
-Nothing to run yet.
+```bash
+make sources-up
+make simulate-history
+```
+
+It takes about a minute and needs about 1.5 GB of memory. It refuses to run on databases that already have a history.
 
 ## How to test
 
-No tests yet.
+```bash
+uv run pytest services/simulator
+```

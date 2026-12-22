@@ -22,6 +22,6 @@ for database in booking pms vendors truth; do
   # One transaction, so a database is either finished or empty.
   psql -v ON_ERROR_STOP=1 -v database="$database" -v reader="${database}_reader" \
     -U postgres -d "$database" --single-transaction \
-    -f "$sql/clock.sql" -f "$sql/$database.sql" -f "$sql/finish.sql"
+    -f "$sql/$database.sql" -f "$sql/finish.sql"
 done
 psql -v ON_ERROR_STOP=1 -U postgres -d booking --single-transaction -f "$sql/booking_cdc.sql"

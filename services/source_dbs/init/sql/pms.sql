@@ -15,8 +15,8 @@ CREATE TABLE guests (
     postcode text,
     loyalty_no text,
     is_deleted boolean NOT NULL DEFAULT false,  -- most deletions only set this
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE stays (
@@ -35,8 +35,8 @@ CREATE TABLE stays (
     children int NOT NULL DEFAULT 0,
     checked_in_at timestamptz,
     checked_out_at timestamptz,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON stays (guest_no);
 CREATE INDEX ON stays (hotel_code, arrival_date);
@@ -48,8 +48,8 @@ CREATE TABLE room_assignments (
     room_no text NOT NULL,
     from_date date NOT NULL,
     to_date date NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON room_assignments (stay_no);
 
@@ -60,8 +60,8 @@ CREATE TABLE folios (
     status char(1) NOT NULL,           -- O open, S settled, V void
     total_amount numeric(10, 2) NOT NULL DEFAULT 0,
     settled_at timestamptz,
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON folios (stay_no);
 
@@ -74,8 +74,8 @@ CREATE TABLE folio_charges (
     quantity int NOT NULL,
     amount numeric(10, 2) NOT NULL,
     till_check_ref text,               -- the restaurant bill, if it was charged to the room
-    created_at timestamptz NOT NULL DEFAULT app_now(),
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON folio_charges (folio_no);
 
@@ -83,5 +83,5 @@ CREATE INDEX ON folio_charges (folio_no);
 CREATE TABLE business_dates (
     hotel_code text PRIMARY KEY,
     business_date date NOT NULL,
-    updated_at timestamptz NOT NULL DEFAULT app_now()
+    updated_at timestamptz NOT NULL DEFAULT now()
 );

@@ -1,6 +1,7 @@
 """The hotels and suppliers that every simulated system shares."""
 
 import tomllib
+from datetime import date
 from importlib.resources import files
 from typing import Annotated, Literal, Self
 
@@ -67,3 +68,10 @@ def load_reference() -> Reference:
     """Read and check the shared file."""
     text = files(__name__).joinpath("reference.toml").read_text(encoding="utf-8")
     return Reference.model_validate(tomllib.loads(text))
+
+
+def load_bank_holidays(region: str) -> frozenset[date]:
+    """The bank holidays in a hotel's region. Scotland has its own."""
+    text = files(__name__).joinpath("bank_holidays.toml").read_text(encoding="utf-8")
+    nation = "scotland" if region == "Scotland" else "england_and_wales"
+    return frozenset(tomllib.loads(text)[nation])
