@@ -197,7 +197,7 @@ models:
         data_tests: [not_null]
 
   - name: dim_employees
-    description: People who work, or have worked, at a hotel. One row per person.
+    description: People who work, or have worked, at a hotel. One row per person. Names are hidden outside prod.
     config:
       contract: {enforced: true}
     columns:
