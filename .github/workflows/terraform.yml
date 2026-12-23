@@ -1,23 +1,9 @@
-# Pull request: check the Terraform code and preview the changes.
-# Merge to main: make the changes in dev, then uat, then prod (after approval).
+# Checks the Terraform code in every pull request, and previews what it would change.
+# deploy.yml makes the changes.
 name: terraform
 
 on:
   pull_request:
-  push:
-    branches: [main]
-    paths:
-      - "infra/envs/**"
-      - "infra/modules/**"
-      # The code that the Lambda function is made from: the FILES in scripts/build_lambda.py.
-      - "ingestion/src/acme_ingestion/lambdas/**"
-      - "ingestion/src/acme_ingestion/core/checking.py"
-      - "ingestion/src/acme_ingestion/core/logs.py"
-      - "ingestion/src/acme_ingestion/core/manifest.py"
-      - "ingestion/src/acme_ingestion/core/raw_writer.py"
-      - "ingestion/src/acme_ingestion/core/windows.py"
-      - "ingestion/src/acme_ingestion/sources/epos.py"
-      - "scripts/build_lambda.py"
 
 permissions:
   contents: read
@@ -74,8 +60,7 @@ jobs:
   plan:
     # Pull requests from forks and Dependabot can't log in to AWS, so skip them.
     if: >-
-      github.event_name == 'pull_request'
-      && github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository
       && github.actor != 'dependabot[bot]'
     needs: terraform-checks
     runs-on: ubuntu-latest
@@ -168,7 +153,7 @@ jobs:
 
   # The one result that must pass before merging. Skipped previews are fine.
   terraform-result:
-    if: always() && github.event_name == 'pull_request'
+    if: always()
     needs: [terraform-checks, plan]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -180,49 +165,3 @@ jobs:
         run: |
           echo "checks: $CHECKS, previews: $PLAN"
           [ "$CHECKS" = success ] && { [ "$PLAN" = success ] || [ "$PLAN" = skipped ]; }
-
-  apply:
-    if: github.event_name == 'push'
-    needs: terraform-checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      id-token: write
-    # One environment at a time, in this order. If one fails, the rest stop.
-    strategy:
-      fail-fast: true
-      max-parallel: 1
-      matrix:
-        env: [dev, uat, prod]
-    environment: ${{ matrix.env }}
-    concurrency:
-      group: terraform-${{ matrix.env }}
-      cancel-in-progress: false
-    defaults:
-      run:
-        working-directory: infra/envs/${{ matrix.env }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
-        with:
-          terraform_version: ${{ env.TERRAFORM_VERSION }}
-          terraform_wrapper: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.14.0"
-      - name: Pack the Lambda function
-        run: python3 scripts/build_lambda.py
-        working-directory: .
-      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
-        with:
-          aws-region: ${{ env.AWS_REGION }}
-          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/acme-dp-${{ matrix.env }}-gha-deploy
-          mask-aws-account-id: true
-      - name: Make the changes
-        run: |
-          terraform init -input=false -backend-config="bucket=$STATE_BUCKET" >/dev/null
-          terraform plan -input=false -no-color -out="$RUNNER_TEMP/plan"
-          terraform apply -input=false -no-color "$RUNNER_TEMP/plan"

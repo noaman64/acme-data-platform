@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract load reload pipeline copy-pms dbt-build copy-raw dbt-local dbt-check lint-sql fix-sql dbt-review dbt-docs metrics airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies copy-company copy-weather copy-truth send-till-files test-lambda tf-plan snowflake-migrate dbt-check-snowflake
+.PHONY: setup lint test warehouse-setup extract load reload pipeline copy-pms dbt-build copy-raw dbt-local dbt-check lint-sql fix-sql dbt-review dbt-docs metrics airflow-image test-dags up down deploy sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies copy-company copy-weather copy-truth send-till-files test-lambda tf-plan snowflake-migrate dbt-check-snowflake
 
 # How to run dbt, which has its own environment.
 DBT = uv run --directory transform
@@ -194,6 +194,15 @@ up:
 down:
 	./scripts/airflow.sh down $(ENV)
 
-# A placeholder, filled in later.
+# Restart Airflow on the version last released to an environment: make deploy ENV=prod
+# VERSION picks another one: make deploy ENV=prod VERSION=v0.1.0
+deploy:
+	VERSION=$(VERSION) ./scripts/airflow.sh deploy $(ENV)
+
+# Preview what the Terraform code would change in AWS: make tf-plan ENV=dev
+# Sign in with "aws login" first. It changes nothing.
 tf-plan:
-	@echo "make $@ is not built yet" && exit 1
+	python3 scripts/build_lambda.py
+	terraform -chdir=infra/envs/$(ENV) init -input=false \
+		-backend-config="bucket=acme-dp-tfstate-$$(aws sts get-caller-identity --query Account --output text)-eu-west-2"
+	terraform -chdir=infra/envs/$(ENV) plan -input=false -lock=false

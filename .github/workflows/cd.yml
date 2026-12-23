@@ -1,0 +1,45 @@
+# After every merge: builds the Airflow image once, then releases to dev.
+# release.yml takes the same image to uat and prod.
+name: cd
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # save the image in GitHub's registry
+    steps:
+      - name: Download the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Named after the commit, so it is always clear what code an image holds.
+      - name: Build the image and save it
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/acme-airflow:${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker build -f orchestration/Dockerfile --build-arg CODE_VERSION="${GITHUB_SHA::7}" \
+            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" -t "$IMAGE" .
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+          docker push --quiet "$IMAGE"
+
+  dev:
+    needs: image
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      env: dev
+    secrets: inherit

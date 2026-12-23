@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Creates the MotherDuck databases for one environment.
 # Usage: scripts/setup_warehouse.sh dev|uat|prod|ci
+# "uat-raw-from-prod" replaces uat's raw data with a copy of prod's.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -8,8 +9,9 @@ env="${1:-}"
 case "$env" in
   dev | uat | prod) sql=$(sed "s/__ENV__/$env/g" warehouse/bootstrap/environment.sql) ;;
   ci) sql=$(cat warehouse/bootstrap/ci.sql) ;;
+  uat-raw-from-prod) sql=$(cat warehouse/bootstrap/uat_raw_from_prod.sql) ;;
   *)
-    echo "Usage: $0 dev|uat|prod|ci" >&2
+    echo "Usage: $0 dev|uat|prod|ci|uat-raw-from-prod" >&2
     exit 1
     ;;
 esac
@@ -24,5 +26,5 @@ if [ -z "${MOTHERDUCK_TOKEN:-}" ]; then
 fi
 export MOTHERDUCK_TOKEN
 
-duckdb -bail "md:" -c "$sql"
+uv run --locked python -c 'import sys, duckdb; duckdb.connect("md:").execute(sys.argv[1])' "$sql"
 echo "$env is ready"

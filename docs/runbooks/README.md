@@ -29,6 +29,7 @@ The owner named in an alert is the team that looks into it. That is `data-platfo
 | Days are missing from a source | [Collect past days again](backfill-source.md) |
 | A raw table is damaged or empty, but S3 has the files | [Load raw files again](reload-raw-files.md) |
 | `fct_bookings` or `fct_epos_check_lines` is wrong for old dates | [Rebuild an incremental table](rebuild-incremental-table.md) |
+| A release to prod went wrong | [Go back to an earlier version](rollback.md) |
 | A table was deleted | [Bring back a deleted table](restore-deleted-table.md) |
 
 ## Regular jobs
@@ -36,6 +37,7 @@ The owner named in an alert is the team that looks into it. That is `data-platfo
 | Job | Runbook |
 |---|---|
 | Collecting data from somewhere new | [Add a new source](new-source.md) |
+| Taking new work to uat and prod | [Release a version](release.md) |
 | Every 90 days, or after a leak | [Replace the Airflow access key](replace-airflow-key.md) |
 | Every 90 days, or after a leak | [Replace the MotherDuck token](replace-motherduck-token.md) |
 

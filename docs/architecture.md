@@ -46,6 +46,18 @@ Airflow schedules the work and retries failures. Terraform creates the cloud res
 
 There are three separate environments: **dev** for development, **uat** for a final check before release, and **prod** for live data. They are built from the same code and differ only in settings.
 
+## Releases
+
+The Airflow image is built once for each merge to `main`, and that same image goes to every environment.
+
+```mermaid
+flowchart LR
+  PR["Pull request: checks"] --> M["Merge to main"] --> IMG["Build the image"] --> DEV["dev"]
+  TAG["Version tag, such as v0.1.0"] --> UAT["uat: compare with prod"] --> OK{"Approval"} --> PROD["prod"]
+```
+
+A release changes AWS, sets up the warehouse, builds the dbt models that changed, then records the version. GitHub can't reach the computer that runs Airflow, so that computer fetches the recorded version itself, with `make deploy`.
+
 ## Decisions
 
 The reasons behind the main choices are in [adr/](adr/).
