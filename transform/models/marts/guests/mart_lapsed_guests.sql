@@ -36,5 +36,6 @@ from guests
 inner join hotels on guests.favourite_hotel_code = hotels.hotel_code
 left join coming_back on guests.guest_id = coming_back.guest_id
 where
+    -- A guest who left exactly a year ago is not on the list until tomorrow.
     guests.last_night < {{ dbt.dateadd('month', -12, today()) }}
     and coming_back.guest_id is null
