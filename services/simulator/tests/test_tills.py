@@ -89,3 +89,28 @@ def test_sales_after_midnight_belong_to_the_day_before(files: list[TillFile]) ->
 
 def test_every_real_hotel_has_a_till() -> None:
     assert all(hotel.outlets for hotel in load_reference().hotels)
+
+
+def test_new_software_only_adds_tips_and_loses_some_covers(
+    small_world: pytest.MonkeyPatch,
+) -> None:
+    end = START + timedelta(days=5)
+    before = send(START, end)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(settings, "NEW_TILLS_FROM", date(2025, 1, 3))
+        patch.setattr(settings, "LOSES_COVERS", 0.05)
+        after = send(START, end)
+    tips = lost = 0
+    for old, new in zip(before, after, strict=True):
+        if old.name[4:12] < "20250103":
+            assert new == old
+            continue
+        for old_row, new_row in zip(rows(old), rows(new), strict=True):
+            tips += int(new_row.pop("tip_pence"))
+            if new_row["covers"] == "":
+                lost += 1
+                assert new_row["payment"] != "room"
+                new_row["covers"] = old_row["covers"]
+            assert new_row == old_row
+    assert tips
+    assert lost

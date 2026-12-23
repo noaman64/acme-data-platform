@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import duckdb
 import pytest
+from acme_ingestion import alerts, jobs
 from acme_ingestion.core.manifest import Manifest
 from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifest
 from acme_ingestion.core.windows import daily_windows
@@ -120,3 +121,58 @@ def test_a_day_never_collected_is_an_error(s3: "S3Client") -> None:
 def test_unsafe_names_are_refused(loader: DuckDBLoader) -> None:
     with pytest.raises(ValueError, match="name in SQL"):
         loader.ensure_raw_table("x; drop table y", "rates")
+
+
+def test_a_run_record_says_what_happened(
+    s3: "S3Client", db: duckdb.DuckDBPyConnection, loader: DuckDBLoader
+) -> None:
+    writer = RawWriter(s3, BUCKET, code_version="abc123")
+    bad = [{"record": {"quote": "???"}, "reasons": ["quote: unknown"]}]
+    writer.write_rejected("frankfurter", "rates", DAY_1, "run1", bad)
+    first = writer.write("frankfurter", "rates", DAY_1, "run1", RATES)
+    second = writer.write("frankfurter", "rates", DAY_2, "run1", [])
+    loader.load_batch(first)
+    loader.load_batches([second])
+    found = rows(
+        db,
+        """SELECT label, status, rows_extracted, rows_rejected, rows_loaded, code_version, columns
+            FROM raw_test.ops.ingestion_runs ORDER BY label""",
+    )
+    assert found == [
+        (DAY_1.label, "loaded", 3, 1, 2, "abc123", ["quote", "rate"]),
+        (DAY_2.label, "loaded", 0, 0, 0, "abc123", []),
+    ]
+    times = "SELECT min(extract_seconds) >= 0, min(load_seconds) >= 0, min(bytes) = 0"
+    assert rows(db, f"{times} FROM raw_test.ops.ingestion_runs") == [(True, True, True)]
+
+
+def test_records_made_before_the_new_columns_are_kept(
+    s3: "S3Client", db: duckdb.DuckDBPyConnection, loader: DuckDBLoader
+) -> None:
+    collect(s3, "run1", RATES)
+    loader.load_batch(manifest(s3))
+    for name in ("label", "rows_rejected", "extract_seconds", "load_seconds", "columns"):
+        db.execute(f"ALTER TABLE raw_test.ops.ingestion_runs DROP COLUMN {name}")
+    newer = DuckDBLoader(db, "raw_test", s3, BUCKET)
+    newer.load_batch(manifest(s3))
+    counted = "SELECT count(*), count(rows_rejected) FROM raw_test.ops.ingestion_runs"
+    assert rows(db, counted) == [(2, 1)]
+    # Nothing to compare with yet, so the old columns are not reported as new.
+    assert newer.new_columns == {}
+
+
+def test_a_new_column_is_reported_once(
+    s3: "S3Client", loader: DuckDBLoader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reported: list[Any] = []
+    monkeypatch.setattr(alerts, "send", lambda title, details: reported.append(details))
+    collect(s3, "run1", RATES)
+    loader.load_batch(manifest(s3))
+    for run_id in ("run2", "run3"):
+        collect(s3, run_id, [{**rate, "bank": "ECB"} for rate in RATES], DAY_2)
+        loader.load_batches([manifest(s3, DAY_2)])
+    # A column that goes missing is not new when it comes back.
+    collect(s3, "run4", RATES)
+    loader.load_batch(manifest(s3))
+    jobs.report_new_columns(loader)
+    assert reported == [{"Table": "frankfurter.rates", "Columns": "bank"}]

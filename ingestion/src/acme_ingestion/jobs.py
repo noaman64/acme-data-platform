@@ -16,7 +16,7 @@ import psycopg
 import pyarrow as pa
 from acme_reference import load_reference
 
-from acme_ingestion import exports
+from acme_ingestion import alerts, exports
 from acme_ingestion.core.manifest import Manifest, make_run_id
 from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifest
 from acme_ingestion.core.settings import Settings
@@ -226,7 +226,13 @@ def load_together(manifests: Sequence[str], motherduck_token: str) -> int:
         loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
         for keys in batched(manifests, 250):
             rows += loader.load_batches(list(read_manifests(s3, bucket, keys).values()))
+    report_new_columns(loader)
     return rows
+
+
+def report_new_columns(loader: DuckDBLoader) -> None:
+    for table, columns in loader.new_columns.items():
+        alerts.new_columns(table, columns)
 
 
 def copy_truth(login: Mapping[str, Any], motherduck_token: str) -> int:
@@ -278,7 +284,9 @@ def load(manifests: Iterable[str], motherduck_token: str) -> int:
     bucket = read_setting(settings, "lake_bucket")
     with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
         loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
-        return sum(loader.load_batch(read_manifest(s3, bucket, key)) for key in manifests)
+        rows = sum(loader.load_batch(read_manifest(s3, bucket, key)) for key in manifests)
+    report_new_columns(loader)
+    return rows
 
 
 def validate(manifests: Iterable[str], motherduck_token: str) -> None:
