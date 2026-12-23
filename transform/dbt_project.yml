@@ -5,6 +5,7 @@ profile: acme
 
 model-paths: ["models"]
 macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
 test-paths: ["tests"]
 clean-targets: ["target", "dbt_packages"]
 

@@ -1,0 +1,48 @@
+version: 2
+
+sources:
+  - name: pms
+    description: The front desk's system, copied every hour. The raw tables can hold a row more than once.
+    # GitHub's temporary tables are built from prod's raw data.
+    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    schema: pms
+    tables:
+      - name: guests
+        description: Guest records. Every version that an hourly copy has seen.
+        config:
+          loaded_at_field: _loaded_at
+          # Copied every hour, but this computer is not always on.
+          freshness:
+            warn_after: {count: 6, period: hour}
+            error_after: {count: 3, period: day}
+      - name: guests_keys
+        description: Every guest number that existed when the list was made, once a week.
+
+models:
+  - name: stg_pms__guests
+    description: >
+      Guests as the front desk has them now. One row per guest record. A person can have
+      several. Guests who were really deleted are left out, up to a week later.
+    config:
+      meta:
+        owner: data-platform
+    columns:
+      - name: guest_no
+        description: The front desk's number for the guest record.
+        data_tests: [not_null, unique]
+      - name: email
+        description: In lower case. May be missing or wrong.
+      - name: has_valid_email
+        description: Whether the email looks like an email address. False if it is missing.
+        data_tests: [not_null]
+      - name: region
+        description: Where the guest lives now. The history is in snp_pms__guests.
+        data_tests: [not_null]
+      - name: postcode
+        description: In capitals, without spaces.
+      - name: is_marked_deleted
+        description: The front desk marked the guest as deleted but kept the row.
+        data_tests: [not_null]
+      - name: updated_at
+        description: When the front desk last changed the record.
+        data_tests: [not_null]
