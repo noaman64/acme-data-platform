@@ -1,0 +1,4 @@
+package_code,package_name,has_breakfast,has_dinner,food_per_adult_night
+RO,Room only,false,false,0.00
+BB,Bed and breakfast,true,false,14.00
+DBB,"Dinner, bed and breakfast",true,true,46.00

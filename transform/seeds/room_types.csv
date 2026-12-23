@@ -1,0 +1,4 @@
+room_type,room_type_name,sort_order
+standard,Standard,1
+superior,Superior,2
+suite,Suite,3
