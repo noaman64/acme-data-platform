@@ -102,3 +102,82 @@ models:
         data_type: timestamp with time zone
         description: When any system first heard of them.
         data_tests: [not_null]
+
+  - name: mart_lapsed_guests
+    description: Guests to invite back. They agreed to marketing, last stayed over a year ago and have nothing booked. One row per guest. Sent to S3 every Monday, so these columns are the file's agreed format.
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: guest_id
+        data_type: varchar
+        description: The person.
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('mart_guest_profiles')
+                field: guest_id
+      - name: email
+        data_type: varchar
+        description: Where to write to them.
+        data_tests: [not_null]
+        config:
+          meta:
+            contains_pii: true
+      - name: first_name
+        data_type: varchar
+        description: What to call them.
+        config:
+          meta:
+            contains_pii: true
+      - name: home_region
+        data_type: varchar
+        description: Where they live now.
+        data_tests: [not_null]
+      - name: loyalty_tier
+        data_type: varchar
+        description: Their loyalty level. Empty if they are not a member.
+      - name: favourite_hotel
+        data_type: varchar
+        description: The hotel where they stayed the most nights.
+        data_tests: [not_null]
+      - name: stays
+        data_type: integer
+        description: How many times they have stayed.
+        data_tests: [not_null]
+      - name: last_stayed_on
+        data_type: date
+        description: Their most recent night.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: only_guests_we_may_invite_back
+    description: Today is 23 December 2026. Two guests agreed, have been away for over a year and have nothing booked. A cancelled booking does not count.
+    model: mart_lapsed_guests
+    overrides:
+      macros:
+        today: "cast('2026-12-23' as date)"
+    given:
+      - input: ref('mart_guest_profiles')
+        rows:
+          - {guest_id: invite, can_be_emailed: true, last_night: 2025-12-22, favourite_hotel_code: EDI}
+          - {guest_id: exactly_a_year, can_be_emailed: true, last_night: 2025-12-23, favourite_hotel_code: EDI}
+          - {guest_id: did_not_agree, can_be_emailed: false, last_night: 2025-01-01, favourite_hotel_code: EDI}
+          - {guest_id: coming_back, can_be_emailed: true, last_night: 2025-01-01, favourite_hotel_code: EDI}
+          - {guest_id: cancelled, can_be_emailed: true, last_night: 2025-01-01, favourite_hotel_code: EDI}
+      - input: ref('dim_hotels')
+        rows:
+          - {hotel_code: EDI, hotel_name: Edinburgh}
+      - input: ref('dim_guests')
+        rows:
+          - {guest_key: k1, guest_id: coming_back}
+          - {guest_key: k2, guest_id: cancelled}
+      - input: ref('fct_bookings')
+        rows:
+          - {guest_key: k1, status: confirmed, arrival_date: 2026-12-23}
+          - {guest_key: k2, status: cancelled, arrival_date: 2027-01-10}
+    expect:
+      rows:
+        - {guest_id: cancelled, favourite_hotel: Edinburgh, last_stayed_on: 2025-01-01}
+        - {guest_id: invite, favourite_hotel: Edinburgh, last_stayed_on: 2025-12-22}

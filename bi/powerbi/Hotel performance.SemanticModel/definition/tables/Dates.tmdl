@@ -1,0 +1,41 @@
+/// Every date. One row per day.
+table Dates
+	dataCategory: Time
+
+	column date_day
+		dataType: dateTime
+		formatString: d mmm yyyy
+		isKey
+		summarizeBy: none
+		sourceColumn: date_day
+
+	column month_start
+		dataType: dateTime
+		formatString: d mmm yyyy
+		summarizeBy: none
+		sourceColumn: month_start
+
+	column year_number
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: year_number
+
+	column is_weekend
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_weekend
+
+	partition Dates = m
+		mode: import
+		source =
+				let
+					Source = PostgreSQL.Database(Server, Database, [CreateNavigationProperties = false]),
+					Rows = Source{[Schema = "marts", Item = "dim_date"]}[Data],
+					Columns = Table.SelectColumns(Rows, {
+						"date_day",
+						"month_start",
+						"year_number",
+						"is_weekend"
+					})
+				in
+					Columns

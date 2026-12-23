@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build copy-raw dbt-local dbt-check lint-sql fix-sql dbt-review metrics airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies copy-company copy-weather copy-truth send-till-files test-lambda tf-plan
+.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build copy-raw dbt-local dbt-check lint-sql fix-sql dbt-review dbt-docs metrics airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies copy-company copy-weather copy-truth send-till-files test-lambda tf-plan
 
 # How to run dbt, which has its own environment.
 DBT = uv run --directory transform
@@ -91,6 +91,11 @@ transform/dbt_packages:
 # Check the project against dbt's recommended ways of working, without the warehouse.
 dbt-review: transform/dbt_packages
 	$(LOCAL_DBT) DBT_REVIEW=true $(DBT) dbt build --target local --select package:dbt_project_evaluator dbt_project_evaluator_exceptions
+
+# Make the documentation website, as one file to open in a browser. It uses the local copy.
+dbt-docs: transform/dbt_packages
+	MOTHERDUCK_TOKEN=unused DBT_LOCAL_FOLDER=$(LOCAL_COPY) $(DBT) dbt docs generate --target local --static
+	@echo "Open transform/target/static_index.html in a browser"
 
 # Ask for measures by name: make metrics METRICS=revpar,occupancy_percent BY=metric_time__month
 metrics:
