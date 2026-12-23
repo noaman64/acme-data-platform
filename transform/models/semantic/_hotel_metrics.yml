@@ -1,0 +1,200 @@
+version: 2
+
+# Each measure is defined once, here. Reports and other tools ask for it by name instead of
+# working it out again, so "RevPAR" always means the same thing. Try one with:
+# make metrics METRICS=revpar,occupancy_percent BY=metric_time__month
+
+semantic_models:
+  - name: hotel_days
+    description: Each hotel's sales and costs for each day.
+    model: ref('fct_daily_hotel_pnl')
+    defaults:
+      agg_time_dimension: business_date
+    primary_entity: hotel_day
+    entities:
+      - name: hotel
+        type: foreign
+        expr: hotel_code
+    dimensions:
+      - name: business_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: is_bank_holiday
+        type: categorical
+    measures:
+      - {name: rooms_sold, agg: sum, description: Rooms occupied.}
+      - {name: rooms_available, agg: sum, description: Rooms the hotel has.}
+      - {name: room_revenue, agg: sum, description: "Room sales, without the meals in packages."}
+      - {name: outlet_revenue, agg: sum, description: Restaurant and bar sales.}
+      - {name: total_revenue, agg: sum, description: All sales.}
+      - {name: labour_cost, agg: sum, description: Pay for the hours worked.}
+      - {name: purchasing_cost, agg: sum, description: Suppliers' invoices.}
+      - {name: operating_profit, agg: sum, description: Sales minus pay and purchases.}
+      - {name: covers, agg: sum, description: People served in restaurants and bars.}
+      - {name: labour_cost_in_pence, agg: sum, expr: labour_cost * 100, description: Used to work out a percentage.}
+      - {name: rooms_sold_times_100, agg: sum, expr: rooms_sold * 100, description: Used to work out a percentage.}
+
+  - name: hotels
+    description: The hotels, so that measures can be split by name or region.
+    model: ref('dim_hotels')
+    entities:
+      - name: hotel
+        type: primary
+        expr: hotel_code
+    dimensions:
+      - name: hotel_name
+        type: categorical
+      - name: region
+        type: categorical
+
+metrics:
+  - name: total_revenue
+    label: Total sales
+    description: Rooms, package meals, restaurants, bars and fees, as charged.
+    type: simple
+    type_params:
+      measure: total_revenue
+    config:
+      meta:
+        owner: finance
+  - name: room_revenue
+    label: Room sales
+    description: Room sales without the meals in packages.
+    type: simple
+    type_params:
+      measure: room_revenue
+    config:
+      meta:
+        owner: finance
+  - name: outlet_revenue
+    label: Restaurant and bar sales
+    description: Sales in restaurants and bars, without tips.
+    type: simple
+    type_params:
+      measure: outlet_revenue
+    config:
+      meta:
+        owner: food and drink
+  - name: labour_cost
+    label: Pay
+    description: Hours worked times each person's pay rate that day.
+    type: simple
+    type_params:
+      measure: labour_cost
+    config:
+      meta:
+        owner: finance
+  - name: purchasing_cost
+    label: Purchases
+    description: Suppliers' invoices in pounds, by the date on the invoice.
+    type: simple
+    type_params:
+      measure: purchasing_cost
+    config:
+      meta:
+        owner: finance
+  - name: operating_profit
+    label: Operating profit
+    description: Sales minus pay and purchases. Leaves out costs we don't collect, such as rent.
+    type: simple
+    type_params:
+      measure: operating_profit
+    config:
+      meta:
+        owner: finance
+  - name: rooms_sold
+    label: Rooms sold
+    description: Occupied rooms, counted once for each night.
+    type: simple
+    type_params:
+      measure: rooms_sold
+    config:
+      meta:
+        owner: revenue management
+  - name: covers
+    label: Covers
+    description: People served in restaurants and bars.
+    type: simple
+    type_params:
+      measure: covers
+    config:
+      meta:
+        owner: food and drink
+  - name: average_daily_rate
+    label: Average daily rate (ADR)
+    description: Room sales for each room sold.
+    type: ratio
+    type_params:
+      numerator: room_revenue
+      denominator: rooms_sold
+    config:
+      meta:
+        owner: revenue management
+  - name: revpar
+    label: RevPAR
+    description: Room sales for each room the hotels have, sold or not. Short for revenue per available room.
+    type: ratio
+    type_params:
+      numerator: room_revenue
+      denominator: rooms_available
+    config:
+      meta:
+        owner: revenue management
+  - name: occupancy_percent
+    label: Occupancy (%)
+    description: The share of rooms that were occupied.
+    type: ratio
+    type_params:
+      numerator: rooms_sold_times_100
+      denominator: rooms_available
+    config:
+      meta:
+        owner: revenue management
+  - name: labour_cost_percent
+    label: Pay as a share of sales (%)
+    description: Pay as a share of total sales.
+    type: ratio
+    type_params:
+      numerator: labour_cost_in_pence
+      denominator: total_revenue
+    config:
+      meta:
+        owner: finance
+  - name: spend_per_cover
+    label: Spend per cover
+    description: Restaurant and bar sales for each person served.
+    type: ratio
+    type_params:
+      numerator: outlet_revenue
+      denominator: covers
+    config:
+      meta:
+        owner: food and drink
+  - name: rooms_available
+    label: Rooms available
+    description: Rooms the hotels have, counted once for each night.
+    type: simple
+    type_params:
+      measure: rooms_available
+    config:
+      meta:
+        owner: revenue management
+  - name: rooms_sold_times_100
+    label: Rooms sold, times 100
+    description: Only used to work out occupancy.
+    type: simple
+    type_params:
+      measure: rooms_sold_times_100
+    config:
+      meta:
+        owner: revenue management
+  - name: labour_cost_in_pence
+    label: Pay in pence
+    description: Only used to work out pay as a share of sales.
+    type: simple
+    type_params:
+      measure: labour_cost_in_pence
+    config:
+      meta:
+        owner: finance

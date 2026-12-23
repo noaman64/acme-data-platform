@@ -11,38 +11,308 @@ sources:
         description: Guest records. Every version that an hourly copy has seen.
         config:
           loaded_at_field: _loaded_at
-          # Copied every hour, but this computer is not always on.
           freshness:
             warn_after: {count: 6, period: hour}
             error_after: {count: 3, period: day}
       - name: guests_keys
         description: Every guest number that existed when the list was made, once a week.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 9, period: day}
+            error_after: {count: 16, period: day}
+      - name: stays
+        description: Stays, including ones that have not started.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 6, period: hour}
+            error_after: {count: 3, period: day}
+      - name: stays_keys
+        description: Every stay number that existed when the list was made.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 9, period: day}
+            error_after: {count: 16, period: day}
+      - name: room_assignments
+        description: Which room each stay used.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 6, period: hour}
+            error_after: {count: 3, period: day}
+      - name: room_assignments_keys
+        description: Every assignment number that existed when the list was made.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 9, period: day}
+            error_after: {count: 16, period: day}
+      - name: folios
+        description: Guests' bills.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 6, period: hour}
+            error_after: {count: 3, period: day}
+      - name: folios_keys
+        description: Every bill number that existed when the list was made.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 9, period: day}
+            error_after: {count: 16, period: day}
+      - name: folio_charges
+        description: The lines on each bill.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 6, period: hour}
+            error_after: {count: 3, period: day}
+      - name: folio_charges_keys
+        description: Every charge number that existed when the list was made.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 9, period: day}
+            error_after: {count: 16, period: day}
+      - name: business_dates
+        description: Each hotel's current trading day.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 2, period: day}
+            error_after: {count: 4, period: day}
 
 models:
   - name: stg_pms__guests
-    description: >
-      Guests as the front desk has them now. One row per guest record. A person can have
-      several. Guests who were really deleted are left out, up to a week later.
-    config:
-      meta:
-        owner: data-platform
+    description: Guests as the front desk has them now. One row per guest record. A person can have several. Guests who were really deleted are left out, up to a week later.
     columns:
       - name: guest_no
         description: The front desk's number for the guest record.
         data_tests: [not_null, unique]
+      - name: title
+        description: Such as Mr or Dr.
+      - name: first_name
+        description: First name. Sometimes mistyped.
+        config:
+          meta:
+            contains_pii: true
+      - name: last_name
+        description: Last name. Sometimes mistyped.
+        config:
+          meta:
+            contains_pii: true
       - name: email
         description: In lower case. May be missing or wrong.
+        config:
+          meta:
+            contains_pii: true
       - name: has_valid_email
         description: Whether the email looks like an email address. False if it is missing.
         data_tests: [not_null]
+      - name: phone
+        description: As it was typed.
+        config:
+          meta:
+            contains_pii: true
+      - name: address_line
+        description: House and street.
+        config:
+          meta:
+            contains_pii: true
+      - name: town
+        description: Town.
       - name: region
         description: Where the guest lives now. The history is in snp_pms__guests.
         data_tests: [not_null]
       - name: postcode
         description: In capitals, without spaces.
+        config:
+          meta:
+            contains_pii: true
+      - name: loyalty_no
+        description: Their loyalty number, if they gave one.
+        config:
+          meta:
+            contains_pii: true
       - name: is_marked_deleted
         description: The front desk marked the guest as deleted but kept the row.
         data_tests: [not_null]
+      - name: created_at
+        description: When the record was made.
+        data_tests: [not_null]
       - name: updated_at
         description: When the front desk last changed the record.
+        data_tests: [not_null]
+
+  - name: stg_pms__stays
+    description: Stays as the front desk has them now. One row per room per visit.
+    columns:
+      - name: stay_no
+        description: The stay's number.
+        data_tests: [not_null, unique]
+      - name: guest_no
+        description: The guest record used. A person can have several.
+        data_tests: [not_null]
+      - name: hotel_code
+        description: The hotel.
+        data_tests: [not_null]
+      - name: booking_ref
+        description: The online booking it came from. Empty for guests who walked in.
+      - name: group_code
+        description: Shared by stays that belong to one group.
+      - name: status
+        description: Where the stay has got to.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [reserved, in house, checked out, cancelled, no show]
+      - name: room_type
+        description: The type of room.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [standard, superior, suite]
+      - name: package_code
+        description: Which meals are included. Sometimes a code nobody recognises.
+        data_tests: [not_null]
+      - name: has_known_package
+        description: Whether the package code is a real one.
+        data_tests: [not_null]
+      - name: nightly_rate
+        description: The price per night, including meals in the package.
+        data_tests: [not_null]
+      - name: arrival_date
+        description: The first night.
+        data_tests: [not_null]
+      - name: departure_date
+        description: The day they leave, which is not a night.
+        data_tests: [not_null]
+      - name: adults
+        description: Number of adults.
+        data_tests: [not_null]
+      - name: children
+        description: Number of children.
+        data_tests: [not_null]
+      - name: checked_in_at
+        description: When they arrived.
+      - name: checked_out_at
+        description: When they left.
+      - name: created_at
+        description: When the record was made.
+        data_tests: [not_null]
+      - name: updated_at
+        description: When the record last changed.
+        data_tests: [not_null]
+
+  - name: stg_pms__room_assignments
+    description: Which room a stay used, and when. A guest who moves room has two rows. One row per stay per room.
+    columns:
+      - name: assignment_no
+        description: The assignment's number.
+        data_tests: [not_null, unique]
+      - name: stay_no
+        description: The stay.
+        data_tests: [not_null]
+      - name: room_no
+        description: The room.
+        data_tests: [not_null]
+      - name: from_date
+        description: The first night in this room.
+        data_tests: [not_null]
+      - name: to_date
+        description: The day they left this room.
+        data_tests: [not_null]
+      - name: created_at
+        description: When the record was made.
+        data_tests: [not_null]
+      - name: updated_at
+        description: When the record last changed.
+        data_tests: [not_null]
+
+  - name: stg_pms__folios
+    description: Guests' bills. One row per bill.
+    columns:
+      - name: folio_no
+        description: The bill's number.
+        data_tests: [not_null, unique]
+      - name: stay_no
+        description: The stay it is for.
+        data_tests: [not_null]
+      - name: status
+        description: Whether it has been paid.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [open, settled, void]
+      - name: total_amount
+        description: The total that the front desk's system shows.
+        data_tests: [not_null]
+      - name: settled_at
+        description: When it was paid.
+      - name: created_at
+        description: When the record was made.
+        data_tests: [not_null]
+      - name: updated_at
+        description: When the record last changed.
+        data_tests: [not_null]
+
+  - name: stg_pms__folio_charges
+    description: The lines on guests' bills. One row per charge.
+    columns:
+      - name: charge_no
+        description: The charge's number.
+        data_tests: [not_null, unique]
+      - name: folio_no
+        description: The bill it is on.
+        data_tests: [not_null]
+      - name: business_date
+        description: The hotel's day, which can end after midnight.
+        data_tests: [not_null]
+      - name: charge_code
+        description: The front desk's code.
+        data_tests: [not_null]
+      - name: charge_type
+        description: What the code means. Unknown if nobody recognises it.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [room, food and drink, cancellation fee, no show fee, unknown]
+      - name: description
+        description: Text shown on the bill.
+      - name: quantity
+        description: How many. Always positive.
+        data_tests: [not_null]
+      - name: had_wrong_sign
+        description: The quantity was typed as a negative number.
+        data_tests: [not_null]
+      - name: amount
+        description: The amount in pounds.
+        data_tests: [not_null]
+      - name: till_check_ref
+        description: The restaurant or bar bill, if it was charged to the room.
+      - name: created_at
+        description: When the record was made.
+        data_tests: [not_null]
+      - name: updated_at
+        description: When the record last changed.
+        data_tests: [not_null]
+
+  - name: stg_pms__business_dates
+    description: Each hotel's current trading day. One row per hotel.
+    columns:
+      - name: hotel_code
+        description: The hotel.
+        data_tests: [not_null, unique]
+      - name: business_date
+        description: The day it is working in now.
+        data_tests: [not_null]
+      - name: updated_at
+        description: When it moved on to this day.
         data_tests: [not_null]

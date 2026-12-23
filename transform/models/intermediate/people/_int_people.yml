@@ -1,0 +1,86 @@
+version: 2
+
+models:
+  - name: int_shifts__costed
+    description: Shifts that are over, with the hours worked and what they cost. One row per shift.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "hours_worked >= 0"
+    columns:
+      - name: shift_id
+        description: The shift's ID.
+        data_tests: [not_null, unique]
+      - name: employee_id
+        description: Who should have worked it.
+        data_tests: [not_null]
+      - name: hotel_code
+        description: Where.
+        data_tests: [not_null]
+      - name: department
+        description: Their team.
+        data_tests: [not_null]
+      - name: shift_date
+        description: The UK date it started. A night shift counts towards the day it began.
+        data_tests: [not_null]
+      - name: starts_at
+        description: When it should have started.
+        data_tests: [not_null]
+      - name: ends_at
+        description: When it should have ended.
+        data_tests: [not_null]
+      - name: clocked_in_at
+        description: When they really started.
+      - name: clocked_out_at
+        description: When they really finished.
+      - name: is_missed
+        description: Nobody clocked in, so it cost nothing.
+        data_tests: [not_null]
+      - name: forgot_to_clock_out
+        description: They are paid until the shift was due to end.
+        data_tests: [not_null]
+      - name: hours_planned
+        description: Length of the shift.
+        data_tests: [not_null]
+      - name: hours_worked
+        description: Hours to pay for.
+        data_tests: [not_null]
+      - name: hourly_rate
+        description: Their pay rate on that day.
+        config:
+          meta:
+            contains_pii: true
+        data_tests: [not_null]
+      - name: cost
+        description: Hours worked times the pay rate, in pounds.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: shifts_use_the_pay_rate_of_the_day
+    description: Covers a pay rise, a missed shift and someone who forgot to clock out.
+    model: int_shifts__costed
+    given:
+      - input: ref('stg_workforce__shifts')
+        format: sql
+        rows: |
+          select 'a' as shift_id, 'e' as employee_id, 'EDI' as hotel_code, timestamptz '2026-03-30 08:00+00' as starts_at, timestamptz '2026-03-30 16:00+00' as ends_at
+          union all select 'b', 'e', 'EDI', timestamptz '2026-04-01 08:00+00', timestamptz '2026-04-01 16:00+00'
+          union all select 'c', 'e', 'EDI', timestamptz '2026-04-02 08:00+00', timestamptz '2026-04-02 16:00+00'
+          union all select 'd', 'e', 'EDI', timestamptz '2029-04-02 08:00+00', timestamptz '2029-04-02 16:00+00'
+      - input: ref('stg_workforce__clock_ins')
+        format: sql
+        rows: |
+          select '1' as clock_in_id, 'a' as shift_id, timestamptz '2026-03-30 08:00+00' as clocked_in_at, timestamptz '2026-03-30 15:30+00' as clocked_out_at
+          union all select '2', 'b', timestamptz '2026-04-01 08:00+00', null
+      - input: ref('stg_workforce__employees')
+        rows:
+          - {employee_id: e, department: kitchen}
+      - input: ref('stg_workforce__pay_rates')
+        rows:
+          - {employee_id: e, valid_from: 2025-04-01, hourly_rate: 12}
+          - {employee_id: e, valid_from: 2026-04-01, hourly_rate: 13}
+    expect:
+      rows:
+        - {shift_id: a, is_missed: false, forgot_to_clock_out: false, hours_worked: 7.5, cost: 90}
+        - {shift_id: b, is_missed: false, forgot_to_clock_out: true, hours_worked: 8, cost: 104}
+        - {shift_id: c, is_missed: true, forgot_to_clock_out: false, hours_worked: 0, cost: 0}

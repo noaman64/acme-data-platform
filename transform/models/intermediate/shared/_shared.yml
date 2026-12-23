@@ -1,0 +1,9 @@
+version: 2
+
+models:
+  - name: int_dates
+    description: Every date from 2024 to 2029. One row per day.
+    columns:
+      - name: date_day
+        description: The date.
+        data_tests: [not_null, unique]

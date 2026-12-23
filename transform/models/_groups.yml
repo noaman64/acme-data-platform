@@ -1,0 +1,9 @@
+version: 2
+
+groups:
+  - name: data_platform
+    description: >
+      Owns every model. Other teams should only use the marts, which are public. Their columns
+      and types are fixed by contracts. Intermediate models are private and can change any time.
+    owner:
+      name: data-platform

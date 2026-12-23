@@ -107,6 +107,20 @@ data "aws_iam_policy_document" "plan" {
     resources = ["arn:aws:logs:${var.region}:${local.account_id}:log-group:/aws/lambda/acme-dp-${each.key}-*"]
   }
   statement {
+    sid     = "ReadCatalogue"
+    actions = ["glue:GetDatabase", "glue:GetTable", "glue:GetTags", "glue:GetPartitionIndexes"]
+    resources = [
+      "arn:aws:glue:${var.region}:${local.account_id}:catalog",
+      "arn:aws:glue:${var.region}:${local.account_id}:database/acme_dp_${each.key}_*",
+      "arn:aws:glue:${var.region}:${local.account_id}:table/acme_dp_${each.key}_*/*",
+    ]
+  }
+  statement {
+    sid       = "ReadQuerySettings"
+    actions   = ["athena:GetWorkGroup", "athena:ListTagsForResource"]
+    resources = ["arn:aws:athena:${var.region}:${local.account_id}:workgroup/acme-dp-${each.key}-*"]
+  }
+  statement {
     sid       = "ListLogGroupNames"
     actions   = ["logs:DescribeLogGroups"]
     resources = ["*"]
@@ -214,6 +228,20 @@ data "aws_iam_policy_document" "deploy" {
     sid       = "ManageFunctionLogs"
     actions   = ["logs:CreateLogGroup", "logs:DeleteLogGroup", "logs:PutRetentionPolicy", "logs:TagResource", "logs:UntagResource"]
     resources = ["arn:aws:logs:${var.region}:${local.account_id}:log-group:/aws/lambda/acme-dp-${each.key}-*"]
+  }
+  statement {
+    sid     = "ManageCatalogue"
+    actions = ["glue:CreateDatabase", "glue:UpdateDatabase", "glue:DeleteDatabase", "glue:CreateTable", "glue:UpdateTable", "glue:DeleteTable", "glue:TagResource", "glue:UntagResource"]
+    resources = [
+      "arn:aws:glue:${var.region}:${local.account_id}:catalog",
+      "arn:aws:glue:${var.region}:${local.account_id}:database/acme_dp_${each.key}_*",
+      "arn:aws:glue:${var.region}:${local.account_id}:table/acme_dp_${each.key}_*/*",
+    ]
+  }
+  statement {
+    sid       = "ManageQuerySettings"
+    actions   = ["athena:CreateWorkGroup", "athena:UpdateWorkGroup", "athena:DeleteWorkGroup", "athena:TagResource", "athena:UntagResource"]
+    resources = ["arn:aws:athena:${var.region}:${local.account_id}:workgroup/acme-dp-${each.key}-*"]
   }
   # A function may only be given one of this environment's own roles.
   statement {

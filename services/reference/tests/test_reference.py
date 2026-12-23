@@ -1,4 +1,6 @@
+import runpy
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -57,3 +59,11 @@ def test_scotland_has_its_own_bank_holidays() -> None:
     assert {st_andrews_day, christmas} <= load_bank_holidays("Scotland")
     assert christmas in load_bank_holidays("Wales")
     assert st_andrews_day not in load_bank_holidays("Wales")
+
+
+def test_the_dbt_seeds_match() -> None:
+    """If this fails, run: uv run python scripts/make_dbt_seeds.py"""
+    top = Path(__file__).parents[3]
+    make_seeds = runpy.run_path(str(top / "scripts" / "make_dbt_seeds.py"))["make_seeds"]
+    for name, body in make_seeds().items():
+        assert (top / "transform" / "seeds" / name).read_text(encoding="utf-8") == body, name

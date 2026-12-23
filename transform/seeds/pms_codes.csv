@@ -1,0 +1,13 @@
+code_set,code,meaning
+stay_status,R,reserved
+stay_status,I,in house
+stay_status,O,checked out
+stay_status,C,cancelled
+stay_status,N,no show
+folio_status,O,open
+folio_status,S,settled
+folio_status,V,void
+charge_code,RM,room
+charge_code,FB,food and drink
+charge_code,CX,cancellation fee
+charge_code,NS,no show fee

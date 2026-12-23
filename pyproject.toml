@@ -40,7 +40,9 @@ dev = [
     "psycopg[binary]>=3.2",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    "pyyaml>=6.0",
     "ruff>=0.17.8",
+    "types-pyyaml>=6.0",
 ]
 
 # ruff: tidies layout and spots common mistakes.
@@ -61,7 +63,7 @@ select = [
 [tool.mypy]
 plugins = ["pydantic.mypy"]
 strict = true
-files = ["ingestion", "services"]
+files = ["bi", "ingestion", "services"]
 mypy_path = ["ingestion/src", "services/mock_apis/src", "services/reference/src", "services/simulator/src"]
 explicit_package_bases = true
 
@@ -72,5 +74,5 @@ ignore_missing_imports = true
 
 # pytest: runs the tests.
 [tool.pytest.ini_options]
-testpaths = ["ingestion/tests", "services/mock_apis/tests", "services/reference/tests", "services/simulator/tests"]
+testpaths = ["bi/tests", "ingestion/tests", "services/mock_apis/tests", "services/reference/tests", "services/simulator/tests"]
 addopts = ["--import-mode=importlib", "--strict-markers"]

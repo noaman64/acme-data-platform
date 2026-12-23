@@ -44,6 +44,13 @@ module "data_lake" {
   raw_days = local.raw_days
 }
 
+module "glue_catalog" {
+  source           = "../../modules/glue_catalog"
+  env              = local.env
+  lake_bucket      = module.data_lake.lake_bucket
+  artifacts_bucket = module.data_lake.artifacts_bucket
+}
+
 module "alerts" {
   source = "../../modules/alerts"
   env    = local.env

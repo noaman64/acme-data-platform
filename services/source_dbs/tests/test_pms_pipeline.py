@@ -1,8 +1,10 @@
 """The front desk pipeline, from a real Postgres database to a warehouse in memory."""
 
+import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import boto3
@@ -15,6 +17,7 @@ from acme_ingestion.core.windows import Window
 from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
 from acme_ingestion.sources import pms
 from moto import mock_aws
+from psycopg import sql
 
 from .conftest import connect
 
@@ -160,3 +163,25 @@ def test_types_we_do_not_know_are_refused() -> None:
         query = psycopg.sql.SQL("SELECT {} AS place").format(psycopg.sql.SQL("point(1, 2)"))
         with pytest.raises(ValueError, match="type we don't handle yet: point"):
             pms.read_table(reader, query, [])
+
+
+def test_the_aws_catalogue_matches_the_real_tables() -> None:
+    """Terraform can't read the database, so its list of columns is a file."""
+    names = {
+        "bool": "boolean",
+        "int32": "int",
+        "int64": "bigint",
+        "date32[day]": "date",
+        "timestamp[us, tz=UTC]": "timestamp",
+    }
+    top = Path(__file__).parents[3]
+    listed = json.loads((top / "infra/modules/glue_catalog/pms_tables.json").read_text())
+    assert listed.keys() == pms.TABLES.keys()
+    with connect("pms", "pms_reader") as reader:
+        for table, columns in listed.items():
+            query = sql.SQL("SELECT * FROM {} LIMIT 0").format(sql.Identifier(table))
+            schema = pms.read_table(reader, query, []).schema
+            kinds = [str(field.type).replace("128", "").replace(", 2)", ",2)") for field in schema]
+            real = [names.get(kind, kind) for kind in kinds]
+            assert [c["name"] for c in columns] == schema.names, table
+            assert [c["type"] for c in columns] == real, table

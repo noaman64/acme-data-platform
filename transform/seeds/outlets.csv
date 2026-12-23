@@ -1,0 +1,14 @@
+outlet_code,hotel_code,outlet_name,outlet_kind,has_outdoor_seating
+EDI-R1,EDI,The Close,restaurant,false
+EDI-B1,EDI,The Vault Bar,bar,false
+YRK-R1,YRK,The Walls Kitchen,restaurant,false
+YRK-B1,YRK,The Ouse Bar,bar,true
+WIN-R1,WIN,The Fell Room,restaurant,false
+WIN-B1,WIN,The Jetty,bar,true
+BTH-R1,BTH,The Crescent Table,restaurant,false
+BTH-B1,BTH,The Spring Bar,bar,false
+BTN-R1,BTN,The Groyne,restaurant,true
+BTN-R2,BTN,Pebble Cafe,restaurant,true
+BTN-B1,BTN,The Tide Bar,bar,true
+CDF-R1,CDF,The Arcade Grill,restaurant,false
+CDF-B1,CDF,The Taff Bar,bar,false

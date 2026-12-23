@@ -1,0 +1,9 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.0.0/schema.json",
+  "pageOrder": [
+    "profit_and_loss",
+    "rooms",
+    "guests"
+  ],
+  "activePageName": "profit_and_loss"
+}

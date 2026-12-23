@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: int_epos__checks_attributed
+    description: Restaurant and bar bills, linked to the guest's hotel bill if they were charged to a room. One row per bill.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "payment_method != 'room' or stay_no is not null"
+    columns:
+      - name: check_ref
+        description: The bill.
+        data_tests: [not_null, unique]
+      - name: hotel_code
+        description: The hotel.
+        data_tests: [not_null]
+      - name: outlet_code
+        description: The restaurant or bar.
+        data_tests: [not_null]
+      - name: trading_day
+        description: The day the sale counts towards.
+        data_tests: [not_null]
+      - name: opened_at
+        description: When the bill was started.
+        data_tests: [not_null]
+      - name: closed_at
+        description: When it was paid.
+        data_tests: [not_null]
+      - name: covers
+        description: How many people.
+        data_tests: [not_null]
+      - name: payment_method
+        description: How it was paid.
+        data_tests: [not_null]
+      - name: loyalty_no
+        description: The loyalty card shown, if any.
+        config:
+          meta:
+            contains_pii: true
+      - name: amount
+        description: The total in pounds, without the tip.
+        data_tests: [not_null]
+      - name: tip_amount
+        description: The tip in pounds. Empty before 22 December 2026.
+      - name: folio_no
+        description: The hotel bill it is on, if it was charged to a room.
+      - name: stay_no
+        description: The stay it was charged to.
+      - name: guest_no
+        description: The front desk's guest record.
+      - name: loaded_at
+        description: When its newest line was loaded.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: a_drink_after_midnight_belongs_to_the_day_before
+    description: Sold at 00:30 on 2 October in summer time, which is 23:30 UTC. The till's own trading day wins.
+    model: stg_epos__check_lines
+    given:
+      - input: source('epos', 'check_lines')
+        rows:
+          - record: '{"outlet":"BTN-B1","trading_day":"2026-10-01","check_no":"7","line_no":"1","opened_at":"2026-10-02 00:30:00","closed_at":"2026-10-02 00:45:00","covers":"1","item_code":"D101","item":"Pint of bitter","quantity":"1","amount_pence":"560","payment":"card","room_no":"","loyalty_no":""}'
+            _loaded_at: "2026-10-02 06:15:00+00"
+    expect:
+      rows:
+        - {check_ref: BTN-B1-20261001-7, trading_day: 2026-10-01, opened_at: "2026-10-01 23:30:00+00", amount: 5.60, room_no: null}

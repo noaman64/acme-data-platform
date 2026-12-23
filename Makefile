@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build dbt-check airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies copy-company copy-weather send-till-files test-lambda tf-plan
+.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build copy-raw dbt-local dbt-check lint-sql fix-sql dbt-review dbt-docs metrics airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies copy-company copy-weather copy-truth send-till-files test-lambda tf-plan
 
 # How to run dbt, which has its own environment.
 DBT = uv run --directory transform
@@ -48,6 +48,10 @@ pipeline: extract load
 copy-pms:
 	uv run --env-file .env --env-file services/source_dbs/.env acme-ingest copy-pms --start $(START) --end $(END)
 
+# Copy the simulator's true answers to dev, to see how good the guest matching is.
+copy-truth:
+	uv run --env-file .env --env-file services/source_dbs/.env acme-ingest copy-truth
+
 # Copy an outside company's past into the warehouse:
 # make copy-company SOURCE=workforce START=2024-12-23 END=2026-12-23
 copy-company:
@@ -61,6 +65,41 @@ copy-weather:
 dbt-build:
 	$(DBT) --env-file ../.env dbt deps
 	$(DBT) --env-file ../.env dbt build --target $(or $(ENV),dev)
+
+# Copy dev's raw tables to this computer, then build and test there as often as you like.
+# MotherDuck's free plan only allows a little computing a day. ONLY picks part of the project:
+# make dbt-local ONLY=fct_bookings+
+LOCAL_COPY = $(CURDIR)/.local
+copy-raw:
+	uv run --env-file .env python scripts/copy_raw_to_local.py $(LOCAL_COPY)
+
+dbt-local: transform/dbt_packages
+	MOTHERDUCK_TOKEN=unused DBT_LOCAL_FOLDER=$(LOCAL_COPY) $(DBT) dbt build --target local $(if $(ONLY),--select $(ONLY))
+
+# Check the style of the SQL. "make fix-sql" puts right what it can.
+LOCAL_DBT = mkdir -p /tmp/acme-dbt && MOTHERDUCK_TOKEN=unused DBT_LOCAL_FOLDER=/tmp/acme-dbt
+lint-sql: transform/dbt_packages
+	$(LOCAL_DBT) $(DBT) sqlfluff lint models snapshots tests
+
+fix-sql: transform/dbt_packages
+	$(LOCAL_DBT) $(DBT) sqlfluff fix models snapshots tests
+
+# The style check needs dbt's packages. Download them if they aren't here yet.
+transform/dbt_packages:
+	MOTHERDUCK_TOKEN=unused $(DBT) dbt deps
+
+# Check the project against dbt's recommended ways of working, without the warehouse.
+dbt-review: transform/dbt_packages
+	$(LOCAL_DBT) DBT_REVIEW=true $(DBT) dbt build --target local --select package:dbt_project_evaluator dbt_project_evaluator_exceptions
+
+# Make the documentation website, as one file to open in a browser. It uses the local copy.
+dbt-docs: transform/dbt_packages
+	MOTHERDUCK_TOKEN=unused DBT_LOCAL_FOLDER=$(LOCAL_COPY) $(DBT) dbt docs generate --target local --static
+	@echo "Open transform/target/static_index.html in a browser"
+
+# Ask for measures by name: make metrics METRICS=revpar,occupancy_percent BY=metric_time__month
+metrics:
+	$(DBT) --env-file ../.env mf query --metrics $(METRICS) --group-by $(or $(BY),metric_time__month)
 
 # Check that the dbt project makes sense, without connecting to the warehouse.
 dbt-check:

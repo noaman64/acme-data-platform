@@ -95,7 +95,7 @@ def run_pipeline(s3: "S3Client", folder: Path, run_id: str) -> tuple[list[Any], 
                 read_manifest(s3, BUCKET, manifest_key("frankfurter", "rates", window))
             )
         raw = db.execute("SELECT record::VARCHAR FROM frankfurter.rates ORDER BY 1").fetchall()
-    dbt(folder, "build")
+    dbt(folder, "build", "--select", "+fct_exchange_rates")
     with duckdb.connect(str(folder / "analytics_local.duckdb"), read_only=True) as db:
         final = db.execute("SELECT * FROM marts.fct_exchange_rates ORDER BY ALL").fetchall()
     return raw, final
