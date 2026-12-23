@@ -10,6 +10,7 @@ x-local-files: &local-files
     - ./dags:/opt/airflow/dags:ro
     - ../ingestion/src:/opt/airflow/ingestion/src:ro
     - ../transform/models:/opt/airflow/transform/models:ro
+    - ../transform/snapshots:/opt/airflow/transform/snapshots:ro
     - ../transform/macros:/opt/airflow/transform/macros:ro
 
 services:

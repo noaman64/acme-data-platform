@@ -46,7 +46,7 @@ Secrets are kept encrypted in AWS Parameter Store under `/acme-dp/<env>/airflow/
 | `ingest_frankfurter` | Every day, collects the exchange rates, loads them and checks them |
 | `ingest_pms` | Every hour, copies the guests, stays and bills that changed at the front desk |
 | `reconcile_pms` | Every Monday, lists every ID at the front desk to find rows that were deleted |
-| `transform_dbt` | Whenever new rates arrive, builds and tests the dbt tables, one step per table |
+| `transform_dbt` | Whenever new rates arrive, so once a day, builds and tests the dbt tables and records guest history, one step per table |
 
 Pipeline files only say what runs, when and in what order. The work itself is in `ingestion/` and `transform/`.
 
@@ -70,6 +70,8 @@ The late alert only covers runs that exist. If Airflow itself is off, nothing is
 It starts from 22 December 2026. Load anything older with `make copy-pms`, which goes a month at a time.
 
 Running an old hour again is safe, but it only finds rows that have not changed since. Newer versions are in later hours.
+
+In a new environment, run `ingest_pms` and `reconcile_pms` once before `transform_dbt`, because dbt needs their tables to exist.
 
 ## How to test
 

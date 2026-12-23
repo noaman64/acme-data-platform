@@ -1,0 +1,28 @@
+version: 2
+
+snapshots:
+  - name: snp_pms__guests
+    description: >
+      Every version of each guest record, with the dates it applied. The front desk only
+      keeps the current one, so history starts on the day this first ran. One row per guest
+      record per version. The current version has no dbt_valid_to.
+    relation: ref('stg_pms__guests')
+    config:
+      schema: snapshots
+      unique_key: guest_no
+      strategy: timestamp
+      updated_at: updated_at
+      # When a guest disappears, end their last version instead of leaving it current.
+      hard_deletes: invalidate
+      meta:
+        owner: data-platform
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [guest_no, dbt_valid_from]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "dbt_valid_to is null or dbt_valid_to >= dbt_valid_from"
+    columns:
+      - name: dbt_scd_id
+        data_tests: [not_null, unique]

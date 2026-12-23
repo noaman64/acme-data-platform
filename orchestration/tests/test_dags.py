@@ -60,7 +60,9 @@ def test_every_dbt_model_has_its_own_step(dags: DagBag) -> None:
     staging = next(t for t in dag.task_ids if "stg_frankfurter__rates" in t)
     final = next(t for t in dag.task_ids if "fct_exchange_rates" in t)
     assert staging in dag.get_task(final).upstream_task_ids
-    assert dag.get_task("check_freshness").upstream_task_ids == {final}
+    snapshot = next(t for t in dag.task_ids if "snp_pms__guests" in t)
+    assert any("stg_pms__guests" in t for t in dag.get_task(snapshot).upstream_task_ids)
+    assert dag.get_task("check_freshness").upstream_task_ids == {final, snapshot}
 
 
 def test_transform_starts_when_rates_arrive(dags: DagBag) -> None:
