@@ -20,7 +20,7 @@ from acme_ingestion.core.settings import Settings
 from acme_ingestion.core.web_client import WebClient
 from acme_ingestion.core.windows import Window
 from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
-from acme_ingestion.sources import booking_cdc, epos, frankfurter, pms
+from acme_ingestion.sources import booking_cdc, companies, epos, frankfurter, pms
 
 log = logging.getLogger(__name__)
 
@@ -111,6 +111,40 @@ def save_booking_place(places: Mapping[str, int]) -> None:
         booking_cdc.save_place(consumer, places)
     finally:
         consumer.close()
+
+
+def extract_company(
+    source: str, windows: Iterable[Window], address: str, login: str, secret: str
+) -> list[str]:
+    """Copy an outside company's records to S3. Returns where each manifest is."""
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    writer = RawWriter(s3, read_setting(settings, "lake_bucket"), code_version=code_version())
+    run_id = make_run_id()
+    sign_in = companies.COMPANIES[source].sign_in(login, secret)
+    # They allow 100 requests in 10 seconds.
+    with WebClient(address, min_interval=0.1, auth=sign_in) as client:
+        return [
+            manifest_key(source, manifest.entity, window)
+            for window in windows
+            for manifest in companies.extract(source, client, writer, window, run_id)
+        ]
+
+
+def keep_newest_copies(manifests: Iterable[str], motherduck_token: str) -> None:
+    """For lists that are read whole each time, remove the older copies from the warehouse.
+
+    They stay in S3. Someone who asked to be deleted then disappears from the raw tables too.
+    """
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    bucket = read_setting(settings, "lake_bucket")
+    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
+        loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
+        for key in manifests:
+            manifest = read_manifest(s3, bucket, key)
+            if companies.COMPANIES[manifest.source].is_whole(manifest.entity):
+                loader.keep_only(manifest)
 
 
 def find_new_till_files(motherduck_token: str) -> list[str]:

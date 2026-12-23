@@ -97,3 +97,16 @@ def test_till_files_are_loaded_one_run_at_a_time(dags: DagBag) -> None:
     dag = dags.dags["ingest_epos"]
     assert dag.get_task("load").upstream_task_ids == {"find_new_files"}
     assert dag.max_active_runs == 1
+
+
+def test_every_company_has_its_own_pipeline(dags: DagBag) -> None:
+    for name in ("procurement", "workforce", "loyalty"):
+        dag = dags.dags[f"ingest_{name}"]
+        assert dag.get_task("load").upstream_task_ids == {"extract"}
+        # Loyalty can only send everything, so past days would all be the same copy.
+        assert dag.catchup == (name != "loyalty")
+        interval = dag.timetable.infer_manual_data_interval(
+            run_after=datetime(2026, 12, 24, 9, tzinfo=UTC)
+        )
+        assert interval.start == datetime(2026, 12, 23, tzinfo=UTC)
+        assert interval.end == datetime(2026, 12, 24, tzinfo=UTC)

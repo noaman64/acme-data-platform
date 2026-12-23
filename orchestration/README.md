@@ -48,6 +48,7 @@ Secrets are kept encrypted in AWS Parameter Store under `/acme-dp/<env>/airflow/
 | `reconcile_pms` | Every Monday, lists every ID at the front desk to find rows that were deleted |
 | `ingest_booking_cdc` | Every hour, loads the inserts, updates and deletes made on the booking platform |
 | `ingest_epos` | Every day, loads the till files that have arrived, however late they are |
+| `ingest_procurement`, `ingest_workforce`, `ingest_loyalty` | Every day, copy data from the three outside companies' web services |
 | `transform_dbt` | Whenever new rates arrive, so once a day, builds and tests the dbt tables and records guest history, one step per table |
 
 Pipeline files only say what runs, when and in what order. The work itself is in `ingestion/` and `transform/`.
@@ -59,7 +60,7 @@ After adding a dbt model, run `make airflow-image` and `make up ENV=dev` again: 
 | Alert | When it is sent |
 |---|---|
 | A step failed | It has used up all its tries |
-| A run is late | `ingest_frankfurter`, `ingest_epos` or `reconcile_pms` takes over 6 hours, or another pipeline over 1 hour |
+| A run is late | A daily or weekly pipeline takes over 6 hours, or another one over 1 hour |
 
 In uat and prod, alerts go to the environment's AWS topic, `acme-dp-<env>-alerts`. Nobody is subscribed to it yet. In dev they are only written to the logs: a failure is in the step's own log, and a late run is in `logs/executor_callbacks/`.
 

@@ -19,3 +19,7 @@ class Settings(BaseSettings):
     kafka_servers: str = "redpanda:9092"
     # Only used when copying the front desk database from this computer, not from Airflow.
     pms_reader_password: SecretStr | None = None
+    # The same, for the outside companies.
+    procurement_api_key: SecretStr | None = None
+    workforce_client_secret: SecretStr | None = None
+    loyalty_api_key: SecretStr | None = None

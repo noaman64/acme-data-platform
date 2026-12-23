@@ -38,6 +38,7 @@ class WebClient:
         attempts: int = 5,
         max_wait: float = 60.0,
         min_interval: float = 0.0,
+        auth: httpx.Auth | None = None,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
@@ -56,6 +57,7 @@ class WebClient:
             timeout=httpx.Timeout(30.0, connect=10.0),
             headers={"User-Agent": "acme-data-platform"},
             transport=transport,
+            auth=auth,
         )
 
     def __enter__(self) -> Self:

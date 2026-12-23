@@ -3,13 +3,14 @@
 import argparse
 import logging
 from collections.abc import Sequence
-from datetime import date
+from datetime import UTC, date, datetime, time
 
 from acme_ingestion import jobs
 from acme_ingestion.core.logs import set_up_logging
 from acme_ingestion.core.raw_writer import manifest_key
 from acme_ingestion.core.settings import Settings
-from acme_ingestion.core.windows import daily_windows, monthly_windows
+from acme_ingestion.core.windows import Window, daily_windows, monthly_windows
+from acme_ingestion.sources import companies
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +47,28 @@ def copy_pms(start: date, end: date) -> None:
     jobs.validate(manifests, token)
 
 
+def copy_company(source: str, start: date, end: date) -> None:
+    """Copy an outside company's past, a month at a time, into S3 and the warehouse."""
+    settings = Settings()
+    login, secret = {
+        "procurement": ("", settings.procurement_api_key),
+        "workforce": ("acme-hotels", settings.workforce_client_secret),
+        "loyalty": ("", settings.loyalty_api_key),
+    }[source]
+    if settings.motherduck_token is None or secret is None:
+        raise ValueError(f"MOTHERDUCK_TOKEN and the login for {source} must both be set")
+    # Lists without filters are read whole each time, so one window is enough.
+    filtered = companies.COMPANIES[source].changed is not None
+    whole = Window(*(datetime.combine(day, time(), tzinfo=UTC) for day in (start, end)))
+    windows = monthly_windows(start, end) if filtered else [whole]
+    address = "http://127.0.0.1:8090"
+    manifests = jobs.extract_company(source, windows, address, login, secret.get_secret_value())
+    token = settings.motherduck_token.get_secret_value()
+    jobs.load(manifests, token)
+    jobs.validate(manifests, token)
+    jobs.keep_newest_copies(manifests, token)
+
+
 def main(arguments: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="acme-ingest")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -58,12 +81,18 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "--end", required=True, type=date.fromisoformat, help="this day is not included"
         )
     copy = commands.add_parser("copy-pms", help=copy_pms.__doc__)
-    copy.add_argument("--start", required=True, type=date.fromisoformat)
-    copy.add_argument(
-        "--end", required=True, type=date.fromisoformat, help="this day is not included"
-    )
+    company = commands.add_parser("copy-company", help=copy_company.__doc__)
+    company.add_argument("--source", required=True, choices=list(companies.COMPANIES))
+    for command in (copy, company):
+        command.add_argument("--start", required=True, type=date.fromisoformat)
+        command.add_argument(
+            "--end", required=True, type=date.fromisoformat, help="this day is not included"
+        )
     options = parser.parse_args(arguments)
-    if options.command != "copy-pms" and (options.source, options.entity) not in jobs.EXTRACTORS:
+    if (
+        not options.command.startswith("copy-")
+        and (options.source, options.entity) not in jobs.EXTRACTORS
+    ):
         known = ", ".join(f"{s} {e}" for s, e in jobs.EXTRACTORS)
         parser.error(f"unknown source and entity. Known: {known}")
 
@@ -71,6 +100,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
     try:
         if options.command == "copy-pms":
             copy_pms(options.start, options.end)
+        elif options.command == "copy-company":
+            copy_company(options.source, options.start, options.end)
         else:
             run = extract if options.command == "extract" else load
             run(options.source, options.entity, options.start, options.end)
