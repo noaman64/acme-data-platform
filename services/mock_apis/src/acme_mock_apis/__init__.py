@@ -1,1 +1,1 @@
-"""Mock procurement, workforce and loyalty APIs."""
+"""Pretend web services from three outside companies."""

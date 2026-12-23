@@ -55,3 +55,12 @@ NEGATIVE_QUANTITY = 0.002
 TILL_BILLS = {"restaurant": 32, "bar": 38}  # a day, besides those charged to rooms
 TILL_FILE_LATE = 0.01
 TILL_FILE_SENT_TWICE = 0.02
+
+# The outside companies. These don't change anything in the hotels' own systems either.
+ORDER_CANCELLED = 0.02
+DELIVERED_SHORT = 0.05
+OVERCHARGED = 0.03
+LEAVES_JOB_PER_DAY = 0.0009  # about a third of the staff each year
+MISSES_SHIFT = 0.02
+FORGETS_TO_CLOCK_OUT = 0.01
+CHANGES_CONSENT = 0.02

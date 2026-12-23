@@ -64,7 +64,8 @@ def test_every_guest_record_has_a_right_answer(final: FinalRows) -> None:
     answers = set(final.rows["truth", "person_records"])
     accounts = {("booking", str(key[0])) for key in final.rows["booking", "accounts"]}
     guests = {("pms", str(key[0])) for key in final.rows["pms", "guests"]}
-    assert answers == accounts | guests
+    members = {("loyalty", key[0]) for key in final.rows["vendors", "loyalty.members"]}
+    assert answers == accounts | guests | members
 
 
 def test_some_people_have_several_records(final: FinalRows) -> None:

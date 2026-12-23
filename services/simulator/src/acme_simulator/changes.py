@@ -34,6 +34,20 @@ TABLES = {
         Table("folio_charges", ("charge_no",)),
         Table("business_dates", ("hotel_code",)),
     ),
+    "vendors": (
+        Table("procurement.suppliers", ("supplier_code",)),
+        Table("procurement.purchase_orders", ("order_id",)),
+        Table("procurement.purchase_order_lines", ("order_line_id",)),
+        Table("procurement.deliveries", ("delivery_id",)),
+        Table("procurement.invoices", ("invoice_id",)),
+        Table("procurement.invoice_lines", ("invoice_line_id",)),
+        Table("workforce.employees", ("employee_id",)),
+        Table("workforce.pay_rates", ("employee_id", "valid_from")),
+        Table("workforce.shifts", ("shift_id",)),
+        Table("workforce.clock_ins", ("clock_in_id",)),
+        Table("loyalty.members", ("member_no",)),
+        Table("loyalty.points", ("points_id",)),
+    ),
     "truth": (
         Table("people", ("person_id",)),
         Table("person_records", ("source_system", "source_id")),
@@ -47,6 +61,11 @@ class Change(NamedTuple):
     action: Literal["insert", "update", "delete"]
     key: Key
     values: Row
+
+
+def identifier(table: str) -> sql.Identifier:
+    """A table's name for SQL. Some names have a schema in front, such as loyalty.points."""
+    return sql.Identifier(*table.split("."))
 
 
 class Writer(Protocol):
@@ -88,7 +107,7 @@ def save_change(cursor: psycopg.Cursor[Any], when: datetime, change: Change) -> 
     when catching up on the past. Otherwise a pipeline that has already read that hour
     would never see the change.
     """
-    table = sql.Identifier(change.table)
+    table = identifier(change.table)
     if change.action == "insert":
         values = dict(change.values)
         if change.table != "business_dates":
@@ -135,7 +154,7 @@ def save_history(
                 continue
             columns = list(next(iter(records.values())))
             command = sql.SQL("COPY {} ({}) FROM STDIN").format(
-                sql.Identifier(table.name), sql.SQL(", ").join(map(sql.Identifier, columns))
+                identifier(table.name), sql.SQL(", ").join(map(sql.Identifier, columns))
             )
             with cursor.copy(command) as copy:
                 for record in records.values():

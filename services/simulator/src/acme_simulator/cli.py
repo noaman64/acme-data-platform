@@ -5,7 +5,7 @@ import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from acme_simulator.history import connect, create_history
+from acme_simulator.history import add_companies, connect, create_history
 from acme_simulator.live import run_live
 from acme_simulator.uploads import send_past
 
@@ -21,6 +21,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         help="stop at this time, such as 2025-02-01T00:00+00:00. Normally now",
     )
     commands.add_parser("live", help="carry on from the history in real time, until stopped")
+    commands.add_parser("companies", help="add the outside companies to an existing history")
     command = commands.add_parser(
         "till-files", help="send an environment every till file so far, and switch it on"
     )
@@ -29,6 +30,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     if options.command == "live":
         run_live()
+        return 0
+    if options.command == "companies":
+        add_companies()
         return 0
     if options.command == "till-files":
         with connect("truth") as database:
