@@ -55,7 +55,7 @@ jobs:
         run: |
           export TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/plugins"
           mkdir -p "$TF_PLUGIN_CACHE_DIR"
-          for folder in infra/bootstrap infra/envs/*; do
+          for folder in infra/bootstrap infra/envs/* infra/snowflake; do
             echo "$folder"
             terraform -chdir="$folder" init -backend=false -input=false >/dev/null
             terraform -chdir="$folder" validate
