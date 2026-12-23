@@ -2,13 +2,18 @@
 
 import json
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 if TYPE_CHECKING:
     from snowflake.connector import SnowflakeConnection
+
+
+# Each job has its own role and warehouse in Snowflake. infra/snowflake/access.tf makes them.
+Job = Literal["loader", "transformer"]
+_WAREHOUSES = {"loader": "LOADING_WH", "transformer": "TRANSFORMING_WH"}
 
 
 class Cursor(Protocol):
@@ -33,23 +38,27 @@ class SnowflakeSettings(BaseSettings):
     account: str
     user: str
     # The key itself. It may be on one line, without its first and last lines.
-    private_key: SecretStr
+    # Not needed when the key is given to connect(), as Airflow does.
+    private_key: SecretStr = SecretStr("")
 
 
-def connect(env: str) -> "SnowflakeConnection":
-    """Open a connection that can only change one environment's raw data."""
+def connect(env: str, private_key: str = "", job: Job = "loader") -> "SnowflakeConnection":
+    """Open a connection that can only do one job, in one environment."""
     # Imported here because only Snowflake needs it: it is not installed for MotherDuck.
     import snowflake.connector
 
     settings = SnowflakeSettings()
+    key = private_key or settings.private_key.get_secret_value()
+    if not key:
+        raise ValueError("SNOWFLAKE_PRIVATE_KEY is not set")
     return snowflake.connector.connect(
         account=settings.account,
         user=settings.user,
         authenticator="SNOWFLAKE_JWT",
-        private_key=key_text(settings.private_key.get_secret_value()),
-        role=f"LOADER_{env.upper()}",
-        warehouse=f"LOADING_WH_{env.upper()}",
-        database=f"RAW_{env.upper()}",
+        private_key=key_text(key),
+        role=f"{job.upper()}_{env.upper()}",
+        warehouse=f"{_WAREHOUSES[job]}_{env.upper()}",
+        database=f"{'RAW' if job == 'loader' else 'ANALYTICS'}_{env.upper()}",
         autocommit=True,
         session_parameters={
             # A time without a zone is taken to be in the session's zone.

@@ -13,6 +13,8 @@ class Settings(BaseSettings):
 
     acme_env: Literal["dev", "uat", "prod"]
     aws_region: str = "eu-west-2"
+    # Which warehouse to use. See warehouse.py.
+    acme_warehouse: Literal["motherduck", "snowflake"] = "motherduck"
     # SecretStr hides the value if the settings are ever printed. Only loading needs it.
     motherduck_token: SecretStr | None = None
     # Where to find the booking platform's changes.

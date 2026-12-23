@@ -23,8 +23,8 @@ from acme_ingestion.core.settings import Settings
 from acme_ingestion.core.web_client import WebClient
 from acme_ingestion.core.windows import Window
 from acme_ingestion.loaders import Loader
-from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
 from acme_ingestion.sources import booking_cdc, companies, epos, frankfurter, open_meteo, pms
+from acme_ingestion.warehouse import open_loader, open_queries
 
 log = logging.getLogger(__name__)
 
@@ -170,7 +170,7 @@ def _read_weather(wanted: Iterable[open_meteo.HotelDays]) -> list[str]:
     return manifests
 
 
-def keep_newest_copies(manifests: Iterable[str], motherduck_token: str) -> None:
+def keep_newest_copies(manifests: Iterable[str], secret: str) -> None:
     """For lists that are read whole each time, remove the older copies from the warehouse.
 
     They stay in S3. Someone who asked to be deleted then disappears from the raw tables too.
@@ -178,15 +178,14 @@ def keep_newest_copies(manifests: Iterable[str], motherduck_token: str) -> None:
     settings = Settings()
     s3 = boto3.client("s3", region_name=settings.aws_region)
     bucket = read_setting(settings, "lake_bucket")
-    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
-        loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
+    with open_loader(settings, s3, bucket, secret) as loader:
         for key in manifests:
             manifest = read_manifest(s3, bucket, key)
             if companies.COMPANIES[manifest.source].is_whole(manifest.entity):
                 loader.keep_only(manifest)
 
 
-def find_new_till_files(motherduck_token: str) -> list[str]:
+def find_new_till_files(secret: str) -> list[str]:
     """Where the manifest is for each till file accepted since the last load, oldest first.
 
     Goes by when a file was accepted, not its trading day, so late files are found too.
@@ -194,8 +193,7 @@ def find_new_till_files(motherduck_token: str) -> list[str]:
     settings = Settings()
     s3 = boto3.client("s3", region_name=settings.aws_region)
     bucket = read_setting(settings, "lake_bucket")
-    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
-        loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
+    with open_loader(settings, s3, bucket, secret) as loader:
         newest = loader.newest_loaded(epos.SOURCE, epos.ENTITY)
         # Files accepted at nearly the same time can finish in any order, so look back a little.
         since = newest - timedelta(hours=1) if newest else None
@@ -214,7 +212,7 @@ def find_new_till_files(motherduck_token: str) -> list[str]:
     return [key for key, manifest in manifests.items() if manifest.run_id not in loaded]
 
 
-def load_together(manifests: Sequence[str], motherduck_token: str) -> int:
+def load_together(manifests: Sequence[str], secret: str) -> int:
     """Copy many small batches into the warehouse in a few large steps, and check them.
 
     Works through them in order, so a failure never leaves a gap that is skipped later.
@@ -223,8 +221,7 @@ def load_together(manifests: Sequence[str], motherduck_token: str) -> int:
     s3 = boto3.client("s3", region_name=settings.aws_region)
     bucket = read_setting(settings, "lake_bucket")
     rows = 0
-    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
-        loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
+    with open_loader(settings, s3, bucket, secret) as loader:
         for keys in batched(manifests, 250):
             rows += loader.load_batches(list(read_manifests(s3, bucket, keys).values()))
     report_new_columns(loader)
@@ -240,6 +237,7 @@ def copy_truth(login: Mapping[str, Any], motherduck_token: str) -> int:
     """Copy the simulator's true answers to dev, to mark the guest matching with.
 
     Not a real source: no real company has this, so it skips S3 and is replaced each time.
+    It only goes to MotherDuck.
     """
     with psycopg.connect(**login) as source:
         rows = source.execute(
@@ -261,13 +259,12 @@ def read_manifests(s3: Any, bucket: str, keys: Sequence[str]) -> dict[str, Manif
         return dict(zip(keys, pool.map(lambda k: read_manifest(s3, bucket, k), keys), strict=True))
 
 
-def find_deleted_pms_rows(manifests: Iterable[str], motherduck_token: str) -> dict[str, int]:
+def find_deleted_pms_rows(manifests: Iterable[str], secret: str) -> dict[str, int]:
     """Count the rows we hold that were deleted at the front desk, using the newest lists."""
     settings = Settings()
     s3 = boto3.client("s3", region_name=settings.aws_region)
     bucket = read_setting(settings, "lake_bucket")
-    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
-        loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
+    with open_loader(settings, s3, bucket, secret) as loader:
         for key in manifests:
             loader.keep_only(read_manifest(s3, bucket, key))
         missing = {
@@ -278,36 +275,34 @@ def find_deleted_pms_rows(manifests: Iterable[str], motherduck_token: str) -> di
     return missing
 
 
-def load(manifests: Iterable[str], motherduck_token: str) -> int:
+def load(manifests: Iterable[str], secret: str) -> int:
     """Copy collected data from S3 into the warehouse. Returns the number of rows."""
     settings = Settings()
     s3 = boto3.client("s3", region_name=settings.aws_region)
     bucket = read_setting(settings, "lake_bucket")
-    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
-        loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
+    with open_loader(settings, s3, bucket, secret) as loader:
         rows = sum(loader.load_batch(read_manifest(s3, bucket, key)) for key in manifests)
     report_new_columns(loader)
     return rows
 
 
-def validate(manifests: Iterable[str], motherduck_token: str) -> None:
+def validate(manifests: Iterable[str], secret: str) -> None:
     """Check the warehouse holds exactly the rows that were collected."""
     settings = Settings()
     s3 = boto3.client("s3", region_name=settings.aws_region)
     bucket = read_setting(settings, "lake_bucket")
-    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
-        loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
+    with open_loader(settings, s3, bucket, secret) as loader:
         for key in manifests:
             loader.check_batch(read_manifest(s3, bucket, key))
 
 
-def export(name: str, day: date, motherduck_token: str) -> int:
+def export(name: str, day: date, secret: str) -> int:
     """Save a list from the warehouse as a file in S3. Returns the number of rows."""
     settings = Settings()
     s3 = boto3.client("s3", region_name=settings.aws_region)
     bucket = read_setting(settings, "artifacts_bucket")
-    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
-        rows = exports.export(connection, f"analytics_{settings.acme_env}", s3, bucket, name, day)
+    with open_queries(settings, secret, "transformer") as queries:
+        rows = exports.export(queries, f"analytics_{settings.acme_env}", s3, bucket, name, day)
     log.info("exported %s", name, extra={"rows": rows})
     return rows
 
@@ -326,7 +321,7 @@ def save_dbt_results(folder: Path, name: str) -> list[str]:
     return saved
 
 
-def reload_from_s3(source: str, entity: str, motherduck_token: str) -> int:
+def reload_from_s3(source: str, entity: str, secret: str) -> int:
     """Load everything S3 still holds for one raw table, without asking the source again.
 
     Safe to repeat, because each batch replaces its earlier copy. Returns the number of rows.
@@ -346,8 +341,8 @@ def reload_from_s3(source: str, entity: str, motherduck_token: str) -> int:
         # Older copies may hold people who have since asked to be deleted.
         keys = [max(keys, key=lambda key: manifests[key].window_end)]
     if any(file.key.endswith(".parquet") for key in keys for file in manifests[key].files):
-        return load(keys, motherduck_token)
-    return load_together(keys, motherduck_token)
+        return load(keys, secret)
+    return load_together(keys, secret)
 
 
 def _is_whole_list(source: str, entity: str) -> bool:

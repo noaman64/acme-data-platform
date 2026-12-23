@@ -10,10 +10,7 @@ The trial ends after 30 days, or when the $400 of free use runs out.
 - [x] SQL for the raw tables, and a program that runs it: `warehouse/snowflake/`.
 - [x] A loader for Snowflake, and dbt settings for it.
 - [ ] Make a key pair for Terraform and one for each environment's Airflow. Keep the private keys in AWS Parameter Store as secure strings.
-- [ ] Make the warehouse a setting in Airflow. Today these always use MotherDuck:
-  - `jobs.py`, which chooses the loader. The weekly campaign list and `copy-truth` also read or write MotherDuck directly.
-  - `transform_dbt.py`, which needs to use `transform/snowflake/profiles.yml` and be given the Snowflake login.
-  - The Airflow image, which needs the `snowflake` extra of `ingestion` and the `snowflake` group of `transform`.
+- [x] Make the warehouse a setting in Airflow: `ACME_WAREHOUSE` in `orchestration/envs/`. Only `make copy-truth` still writes straight to MotherDuck.
 - [ ] Check that the raw files are still in S3. Dev's are deleted after 30 days.
 - [ ] Pick 30 days in which you have time in the first two weeks, and when showing the result is useful.
 
@@ -61,7 +58,9 @@ make snowflake-migrate ENV=dev
 
 4. Fix differences in SQL in `transform/macros/` only. Run `make dbt-local` after each fix, to make sure that DuckDB still works.
 5. Compare the number of rows and the total profit with MotherDuck. They must match.
-6. Do the same in uat, then prod. Then let Airflow run each one for a day.
+6. Do the same in uat, then prod. Then let Airflow run each one for a day:
+   - Save the Airflow user's private key as the password of a connection called `acme_snowflake`, in `/acme-dp/<env>/airflow/connections/`.
+   - Set `ACME_WAREHOUSE=snowflake`, `SNOWFLAKE_ACCOUNT` and `SNOWFLAKE_USER` in `orchestration/envs/<env>.env`, then run `make up`. Remove them to go back to MotherDuck.
 
 **Stop and think** if dev has used more than 15 credits by the end of day 4.
 

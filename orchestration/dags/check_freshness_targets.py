@@ -5,17 +5,11 @@ from pathlib import Path
 from typing import Any
 
 from acme_ingestion import alerts
-from airflow.sdk import Connection, DeadlineAlert, DeadlineReference, SyncCallback, dag, task
+from acme_ingestion.logins import warehouse_secret
+from airflow.sdk import DeadlineAlert, DeadlineReference, SyncCallback, dag, task
 
 # dbt's list of tables, made when the image is built. It holds each table's target.
 MANIFEST = Path("/opt/airflow/transform/target/manifest.json")
-
-
-def warehouse_token() -> str:
-    token = Connection.get("acme_warehouse").password
-    if not token:
-        raise ValueError("The acme_warehouse connection has no token")
-    return token
 
 
 @dag(
@@ -68,7 +62,7 @@ def check_freshness_targets() -> None:
     def save(results: list[dict[str, Any]]) -> None:
         from acme_ingestion import freshness
 
-        freshness.save_results(results, warehouse_token())
+        freshness.save_results(results, warehouse_secret())
 
     results = check()
     report(results)

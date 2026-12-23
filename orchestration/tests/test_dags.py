@@ -183,3 +183,18 @@ def test_clean_up_only_deletes_old_airflow_records(dags: DagBag) -> None:
     source = Path(dag.fileloc).read_text()
     assert "Connection" not in source
     assert "MOTHERDUCK" not in source.upper()
+
+
+def test_dbt_uses_the_warehouse_that_airflow_is_set_to(monkeypatch: pytest.MonkeyPatch) -> None:
+    file = "/opt/airflow/dags/transform_dbt.py"
+    found = {}
+    for warehouse in ("motherduck", "snowflake"):
+        monkeypatch.setenv("ACME_WAREHOUSE", warehouse)
+        bag = DagBag(file)
+        assert bag.import_errors == {}
+        step = bag.dags["transform_dbt"].get_task("check_freshness")
+        found[warehouse] = (step.profile_config.profiles_yml_filepath.parent.name, set(step.env))
+    assert found == {
+        "motherduck": ("transform", {"MOTHERDUCK_TOKEN"}),
+        "snowflake": ("snowflake", {"SNOWFLAKE_PRIVATE_KEY"}),
+    }

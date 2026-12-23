@@ -3,22 +3,15 @@
 from datetime import UTC, datetime, timedelta
 
 from acme_ingestion import alerts
+from acme_ingestion.logins import warehouse_secret
 from airflow.sdk import (
     Asset,
-    Connection,
     DeadlineAlert,
     DeadlineReference,
     SyncCallback,
     dag,
     task,
 )
-
-
-def warehouse_token() -> str:
-    token = Connection.get("acme_warehouse").password
-    if not token:
-        raise ValueError("The acme_warehouse connection has no token")
-    return token
 
 
 @dag(
@@ -58,14 +51,14 @@ def ingest_epos() -> None:
     def find_new_files() -> list[str]:
         from acme_ingestion import jobs
 
-        return jobs.find_new_till_files(warehouse_token())
+        return jobs.find_new_till_files(warehouse_secret())
 
     @task(pool="warehouse_load", outlets=[Asset("raw.epos")])
     def load(manifests: list[str]) -> int:
         """Counts each file's rows before saving, so it needs no separate check."""
         from acme_ingestion import jobs
 
-        return jobs.load_together(manifests, warehouse_token())
+        return jobs.load_together(manifests, warehouse_secret())
 
     load(find_new_files())
 

@@ -10,9 +10,19 @@ from acme_ingestion.core.logs import set_up_logging
 from acme_ingestion.core.raw_writer import manifest_key
 from acme_ingestion.core.settings import Settings
 from acme_ingestion.core.windows import Window, daily_windows, monthly_windows
+from acme_ingestion.loaders.snowflake_connection import SnowflakeSettings
 from acme_ingestion.sources import companies
 
 log = logging.getLogger(__name__)
+
+
+def warehouse_secret(settings: Settings) -> str:
+    """What the warehouse in use asks for: see warehouse.py."""
+    if settings.acme_warehouse == "snowflake":
+        return SnowflakeSettings().private_key.get_secret_value()
+    if settings.motherduck_token is None:
+        raise ValueError("MOTHERDUCK_TOKEN is not set")
+    return settings.motherduck_token.get_secret_value()
 
 
 def extract(source: str, entity: str, start: date, end: date) -> None:
@@ -22,27 +32,24 @@ def extract(source: str, entity: str, start: date, end: date) -> None:
 
 def load(source: str, entity: str, start: date, end: date) -> None:
     """Copy collected data from S3 into the warehouse."""
-    token = Settings().motherduck_token
-    if token is None:
-        raise ValueError("MOTHERDUCK_TOKEN is not set")
+    secret = warehouse_secret(Settings())
     manifests = [manifest_key(source, entity, window) for window in daily_windows(start, end)]
-    jobs.load(manifests, token.get_secret_value())
+    jobs.load(manifests, secret)
 
 
 def reload(source: str, entity: str) -> None:
     """Load everything S3 still holds for one raw table, without asking the source again."""
-    token = Settings().motherduck_token
-    if token is None:
-        raise ValueError("MOTHERDUCK_TOKEN is not set")
-    rows = jobs.reload_from_s3(source, entity, token.get_secret_value())
+    secret = warehouse_secret(Settings())
+    rows = jobs.reload_from_s3(source, entity, secret)
     log.info("reloaded", extra={"source": source, "entity": entity, "rows": rows})
 
 
 def copy_pms(start: date, end: date) -> None:
     """Copy the front desk database's past, a month at a time, into S3 and the warehouse."""
     settings = Settings()
-    if settings.motherduck_token is None or settings.pms_reader_password is None:
-        raise ValueError("MOTHERDUCK_TOKEN and PMS_READER_PASSWORD must both be set")
+    token = warehouse_secret(settings)
+    if settings.pms_reader_password is None:
+        raise ValueError("PMS_READER_PASSWORD is not set")
     login = {
         "host": "127.0.0.1",
         "port": 5433,
@@ -51,7 +58,6 @@ def copy_pms(start: date, end: date) -> None:
         "password": settings.pms_reader_password.get_secret_value(),
     }
     manifests = jobs.extract_pms(monthly_windows(start, end), login)
-    token = settings.motherduck_token.get_secret_value()
     jobs.load(manifests, token)
     jobs.validate(manifests, token)
 
@@ -76,11 +82,9 @@ def copy_truth() -> None:
 
 def copy_weather(start: date, end: date) -> None:
     """Collect every hotel's past weather, a month at a time, into S3 and the warehouse."""
-    token = Settings().motherduck_token
-    if token is None:
-        raise ValueError("MOTHERDUCK_TOKEN is not set")
+    secret = warehouse_secret(Settings())
     manifests = jobs.extract_past_weather(monthly_windows(start, end))
-    jobs.load_together(manifests, token.get_secret_value())
+    jobs.load_together(manifests, secret)
 
 
 def copy_company(source: str, start: date, end: date) -> None:
@@ -91,15 +95,15 @@ def copy_company(source: str, start: date, end: date) -> None:
         "workforce": ("acme-hotels", settings.workforce_client_secret),
         "loyalty": ("", settings.loyalty_api_key),
     }[source]
-    if settings.motherduck_token is None or secret is None:
-        raise ValueError(f"MOTHERDUCK_TOKEN and the login for {source} must both be set")
+    token = warehouse_secret(settings)
+    if secret is None:
+        raise ValueError(f"The login for {source} is not set")
     # Lists without filters are read whole each time, so one window is enough.
     filtered = companies.COMPANIES[source].changed is not None
     whole = Window(*(datetime.combine(day, time(), tzinfo=UTC) for day in (start, end)))
     windows = monthly_windows(start, end) if filtered else [whole]
     address = "http://127.0.0.1:8090"
     manifests = jobs.extract_company(source, windows, address, login, secret.get_secret_value())
-    token = settings.motherduck_token.get_secret_value()
     jobs.load(manifests, token)
     jobs.validate(manifests, token)
     jobs.keep_newest_copies(manifests, token)

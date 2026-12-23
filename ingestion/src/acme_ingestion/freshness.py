@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import boto3
-import duckdb
 
 from acme_ingestion.core.settings import Settings
 from acme_ingestion.jobs import read_setting
+from acme_ingestion.warehouse import Queries, open_queries
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
@@ -117,21 +117,19 @@ def compare(
     return results
 
 
-def save_results(results: Sequence[Mapping[str, Any]], motherduck_token: str) -> None:
+def save_results(results: Sequence[Mapping[str, Any]], secret: str) -> None:
     """Keep the results in the warehouse, to show how often the targets are met."""
     settings = Settings()
-    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
-        write_results(connection, f"raw_{settings.acme_env}", results)
+    with open_queries(settings, secret, "loader") as queries:
+        write_results(queries, f"raw_{settings.acme_env}", results)
 
 
-def write_results(
-    connection: duckdb.DuckDBPyConnection, database: str, results: Sequence[Mapping[str, Any]]
-) -> None:
+def write_results(queries: Queries, database: str, results: Sequence[Mapping[str, Any]]) -> None:
     """Checking a day again replaces its results."""
     if not results:
         return
-    connection.execute(f"CREATE SCHEMA IF NOT EXISTS {database}.ops")
-    connection.execute(
+    queries.execute(f"CREATE SCHEMA IF NOT EXISTS {database}.ops")
+    queries.execute(
         f"""CREATE TABLE IF NOT EXISTS {database}.ops.slo_daily (
             day DATE NOT NULL,
             table_name VARCHAR NOT NULL,
@@ -145,18 +143,16 @@ def write_results(
     )
     names = list(results[0])
     marks = ", ".join([f"({', '.join('?' * len(names))})"] * len(results))
-    connection.execute("BEGIN TRANSACTION")
+    queries.execute("BEGIN TRANSACTION")
     try:
-        connection.execute(
-            f"DELETE FROM {database}.ops.slo_daily WHERE day = ?", [results[0]["day"]]
-        )
+        queries.execute(f"DELETE FROM {database}.ops.slo_daily WHERE day = ?", [results[0]["day"]])
         # One command for them all, because each one is a trip to the warehouse and back.
-        connection.execute(
+        queries.execute(
             f"INSERT INTO {database}.ops.slo_daily ({', '.join(names)}) VALUES {marks}",
             [result[name] for result in results for name in names],
         )
-        connection.execute("COMMIT")
+        queries.execute("COMMIT")
     except Exception:
-        connection.execute("ROLLBACK")
+        queries.execute("ROLLBACK")
         raise
     log.info("targets saved", extra={"rows": len(results)})

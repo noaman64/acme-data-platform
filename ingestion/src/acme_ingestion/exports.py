@@ -10,10 +10,10 @@ import json
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
-import duckdb
-
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
+
+    from acme_ingestion.warehouse import Queries
 
 # Each export's table and columns. The other system relies on these names and their order, so
 # add new ones at the end and agree any other change with whoever uses the file.
@@ -36,7 +36,7 @@ EXPORTS = {
 
 
 def export(
-    connection: duckdb.DuckDBPyConnection,
+    queries: "Queries",
     database: str,
     s3: "S3Client",
     bucket: str,
@@ -45,7 +45,7 @@ def export(
 ) -> int:
     """Save one export for one day, replacing any earlier try. Returns the number of rows."""
     table, columns = EXPORTS[name]
-    rows = connection.execute(
+    rows = queries.execute(
         f"SELECT {', '.join(columns)} FROM {database}.{table} ORDER BY {columns[0]}"
     ).fetchall()
     text = io.StringIO()
