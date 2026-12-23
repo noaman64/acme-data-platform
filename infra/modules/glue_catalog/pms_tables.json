@@ -1,0 +1,72 @@
+{
+  "business_dates": [
+    {"name": "hotel_code", "type": "string"},
+    {"name": "business_date", "type": "date"},
+    {"name": "updated_at", "type": "timestamp"}
+  ],
+  "folio_charges": [
+    {"name": "charge_no", "type": "int"},
+    {"name": "folio_no", "type": "int"},
+    {"name": "business_date", "type": "date"},
+    {"name": "charge_code", "type": "string"},
+    {"name": "description", "type": "string"},
+    {"name": "quantity", "type": "int"},
+    {"name": "amount", "type": "decimal(10,2)"},
+    {"name": "till_check_ref", "type": "string"},
+    {"name": "created_at", "type": "timestamp"},
+    {"name": "updated_at", "type": "timestamp"}
+  ],
+  "folios": [
+    {"name": "folio_no", "type": "int"},
+    {"name": "stay_no", "type": "int"},
+    {"name": "status", "type": "string"},
+    {"name": "total_amount", "type": "decimal(10,2)"},
+    {"name": "settled_at", "type": "timestamp"},
+    {"name": "created_at", "type": "timestamp"},
+    {"name": "updated_at", "type": "timestamp"}
+  ],
+  "guests": [
+    {"name": "guest_no", "type": "int"},
+    {"name": "title", "type": "string"},
+    {"name": "first_name", "type": "string"},
+    {"name": "last_name", "type": "string"},
+    {"name": "email", "type": "string"},
+    {"name": "phone", "type": "string"},
+    {"name": "address_line", "type": "string"},
+    {"name": "town", "type": "string"},
+    {"name": "region", "type": "string"},
+    {"name": "postcode", "type": "string"},
+    {"name": "loyalty_no", "type": "string"},
+    {"name": "is_deleted", "type": "boolean"},
+    {"name": "created_at", "type": "timestamp"},
+    {"name": "updated_at", "type": "timestamp"}
+  ],
+  "room_assignments": [
+    {"name": "assignment_no", "type": "int"},
+    {"name": "stay_no", "type": "int"},
+    {"name": "room_no", "type": "string"},
+    {"name": "from_date", "type": "date"},
+    {"name": "to_date", "type": "date"},
+    {"name": "created_at", "type": "timestamp"},
+    {"name": "updated_at", "type": "timestamp"}
+  ],
+  "stays": [
+    {"name": "stay_no", "type": "int"},
+    {"name": "guest_no", "type": "int"},
+    {"name": "hotel_code", "type": "string"},
+    {"name": "booking_ref", "type": "string"},
+    {"name": "group_code", "type": "string"},
+    {"name": "status", "type": "string"},
+    {"name": "room_type", "type": "string"},
+    {"name": "package_code", "type": "string"},
+    {"name": "nightly_rate", "type": "decimal(10,2)"},
+    {"name": "arrival_date", "type": "date"},
+    {"name": "departure_date", "type": "date"},
+    {"name": "adults", "type": "int"},
+    {"name": "children", "type": "int"},
+    {"name": "checked_in_at", "type": "timestamp"},
+    {"name": "checked_out_at", "type": "timestamp"},
+    {"name": "created_at", "type": "timestamp"},
+    {"name": "updated_at", "type": "timestamp"}
+  ]
+}
