@@ -15,7 +15,7 @@ for hotel in load_reference().hotels:
     print(hotel.name, hotel.total_rooms)
 ```
 
-To add a hotel or supplier, add it to the file. Never change or reuse an existing `code`, because other systems store it.
+To add a hotel or supplier, add it to the file, then run `uv run python scripts/make_dbt_seeds.py`, which copies the list for dbt. Never change or reuse an existing `code`, because other systems store it.
 
 ## How to test
 

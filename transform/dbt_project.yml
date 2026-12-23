@@ -21,7 +21,24 @@ models:
     staging:
       +materialized: view
       +schema: staging
+    # Steps between the two. Not for reports. The big ones are saved, because several tables
+    # read them.
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+      stays:
+        +materialized: table
+      food_and_drink:
+        +materialized: table
+      people:
+        +materialized: table
     # Tables are saved, so reports that read them are quick.
     marts:
       +materialized: table
       +schema: marts
+
+seeds:
+  acme:
+    +schema: seeds
+    +meta:
+      owner: data-platform

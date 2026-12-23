@@ -4,10 +4,7 @@ seeds:
   - name: pms_codes
     description: What the front desk system's short codes mean. One row per code in each set.
     config:
-      schema: seeds
       column_types: {code_set: varchar, code: varchar, meaning: varchar}
-      meta:
-        owner: data-platform
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -22,3 +19,93 @@ seeds:
       - name: meaning
         description: What the code means.
         data_tests: [not_null]
+
+  - name: hotels
+    description: The hotels. Written by scripts/make_dbt_seeds.py. One row per hotel.
+    config:
+      column_types: {latitude: "decimal(8,4)", longitude: "decimal(8,4)"}
+    columns:
+      - name: hotel_code
+        description: The hotel's code, used by every system.
+        data_tests: [not_null, unique]
+      - name: hotel_name
+        description: The hotel's name.
+      - name: region
+        description: The part of the UK it is in.
+      - name: latitude
+        description: Position on the map.
+      - name: longitude
+        description: Position on the map.
+      - name: bank_holidays
+        description: Which list of bank holidays it follows.
+
+  - name: hotel_rooms
+    description: How many rooms of each type a hotel has. Written by scripts/make_dbt_seeds.py. One row per hotel per type.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [hotel_code, room_type]
+    columns:
+      - name: hotel_code
+        description: The hotel.
+      - name: room_type
+        description: The type of room.
+      - name: rooms
+        description: How many there are.
+
+  - name: outlets
+    description: The restaurants and bars. Written by scripts/make_dbt_seeds.py. One row per outlet.
+    columns:
+      - name: outlet_code
+        description: The outlet's code.
+        data_tests: [not_null, unique]
+      - name: hotel_code
+        description: The hotel it is in.
+      - name: outlet_name
+        description: The outlet's name.
+      - name: outlet_kind
+        description: Restaurant or bar.
+      - name: has_outdoor_seating
+        description: Whether it has tables outside.
+
+  - name: bank_holidays
+    description: UK bank holidays from GOV.UK. Written by scripts/make_dbt_seeds.py. One row per holiday per list.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [nation, holiday_date]
+    columns:
+      - name: nation
+        description: Whether the list is Scotland's, or England and Wales's.
+      - name: holiday_date
+        description: The holiday.
+
+  - name: package_prices
+    description: What each package includes, and how much of the price is for meals. One row per package.
+    config:
+      column_types: {food_per_adult_night: "decimal(12,2)"}
+    columns:
+      - name: package_code
+        description: The package's code.
+        data_tests: [not_null, unique]
+      - name: package_name
+        description: The package's name.
+      - name: has_breakfast
+        description: Whether breakfast is included.
+      - name: has_dinner
+        description: Whether dinner is included.
+      - name: food_per_adult_night
+        description: The part of the price that is for meals, per adult per night, in pounds.
+
+  - name: room_types
+    description: The types of room. One row per type.
+    config:
+      column_types: {sort_order: integer}
+    columns:
+      - name: room_type
+        description: The type's code.
+        data_tests: [not_null, unique]
+      - name: room_type_name
+        description: The name to show in reports.
+      - name: sort_order
+        description: The order to show them in.

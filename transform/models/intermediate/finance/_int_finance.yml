@@ -1,0 +1,120 @@
+version: 2
+
+models:
+  - name: int_fx_rates__daily_filled
+    description: An exchange rate for every day, using the last published one at weekends and on holidays. One row per currency per day, including pounds.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [rate_date, currency]
+    columns:
+      - name: rate_date
+        description: The day the rate applies to.
+        data_tests: [not_null]
+      - name: currency
+        description: The currency.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [GBP, EUR, USD]
+      - name: units_per_gbp
+        description: How much of the currency one pound buys.
+        data_tests: [not_null]
+      - name: gbp_per_unit
+        description: Multiply an amount by this to turn it into pounds.
+        data_tests: [not_null]
+      - name: published_on
+        description: The day the rate was really published.
+        data_tests: [not_null]
+      - name: is_carried_forward
+        description: Whether the rate comes from an earlier day.
+        data_tests: [not_null]
+
+  - name: int_procurement__invoice_lines_gbp
+    description: Suppliers' invoice lines in pounds, at the rate on the invoice's date, next to the price we agreed. One row per invoice line.
+    columns:
+      - name: invoice_line_id
+        description: The line's ID.
+        data_tests: [not_null, unique]
+      - name: invoice_id
+        description: The invoice.
+        data_tests: [not_null]
+      - name: invoice_number
+        description: The supplier's own number.
+        data_tests: [not_null]
+      - name: order_line_id
+        description: The order line it charges for.
+        data_tests: [not_null]
+      - name: order_id
+        description: The order.
+        data_tests: [not_null]
+      - name: hotel_code
+        description: The hotel that ordered.
+        data_tests: [not_null]
+      - name: supplier_code
+        description: The supplier.
+        data_tests: [not_null]
+      - name: invoiced_on
+        description: The date on the invoice.
+        data_tests: [not_null]
+      - name: invoice_status
+        description: Where the invoice has got to.
+        data_tests: [not_null]
+      - name: item_name
+        description: What was bought.
+        data_tests: [not_null]
+      - name: unit
+        description: What the quantity is measured in.
+        data_tests: [not_null]
+      - name: quantity
+        description: How much was charged for.
+        data_tests: [not_null]
+      - name: unit_price
+        description: The price charged, in the invoice's currency.
+        data_tests: [not_null]
+      - name: agreed_unit_price
+        description: The price on the order, in the same currency.
+        data_tests: [not_null]
+      - name: currency
+        description: The invoice's currency.
+        data_tests: [not_null]
+      - name: amount_in_currency
+        description: The line's total, in the invoice's currency.
+        data_tests: [not_null]
+      - name: gbp_per_unit
+        description: The exchange rate used.
+        data_tests: [not_null]
+      - name: amount_gbp
+        description: The line's total in pounds.
+        data_tests: [not_null]
+      - name: agreed_amount_gbp
+        description: What it should have cost in pounds, at the agreed price.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: weekend_uses_fridays_rate
+    description: Nothing is published on 3 and 4 October 2026, a weekend.
+    model: int_fx_rates__daily_filled
+    given:
+      - input: ref('stg_frankfurter__rates')
+        rows:
+          - {rate_date: 2026-10-02, quote_currency: EUR, rate: 1.25}
+          - {rate_date: 2026-10-05, quote_currency: EUR, rate: 1.6}
+      - input: ref('int_dates')
+        rows:
+          - {date_day: 2026-10-01}
+          - {date_day: 2026-10-02}
+          - {date_day: 2026-10-03}
+          - {date_day: 2026-10-04}
+          - {date_day: 2026-10-05}
+    expect:
+      rows:
+        - {rate_date: 2026-10-02, currency: EUR, gbp_per_unit: 0.8, published_on: 2026-10-02, is_carried_forward: false}
+        - {rate_date: 2026-10-03, currency: EUR, gbp_per_unit: 0.8, published_on: 2026-10-02, is_carried_forward: true}
+        - {rate_date: 2026-10-04, currency: EUR, gbp_per_unit: 0.8, published_on: 2026-10-02, is_carried_forward: true}
+        - {rate_date: 2026-10-05, currency: EUR, gbp_per_unit: 0.625, published_on: 2026-10-05, is_carried_forward: false}
+        - {rate_date: 2026-10-02, currency: GBP, gbp_per_unit: 1, published_on: 2026-10-02, is_carried_forward: false}
+        - {rate_date: 2026-10-03, currency: GBP, gbp_per_unit: 1, published_on: 2026-10-03, is_carried_forward: false}
+        - {rate_date: 2026-10-04, currency: GBP, gbp_per_unit: 1, published_on: 2026-10-04, is_carried_forward: false}
+        - {rate_date: 2026-10-05, currency: GBP, gbp_per_unit: 1, published_on: 2026-10-05, is_carried_forward: false}

@@ -3,6 +3,7 @@
 The dbt project, which turns raw tables into tested, documented tables for reporting.
 
 - `models/staging/`: one view per raw table, with proper names and types. No business rules.
+- `models/intermediate/`: steps in between, such as splitting a stay into nights. Not for reports.
 - `models/marts/`: the final tables that people use.
 - `seeds/`: small lists that hardly ever change, such as what the front desk's codes mean.
 - `snapshots/`: history that a source doesn't keep itself.

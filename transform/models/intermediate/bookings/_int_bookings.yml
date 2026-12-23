@@ -1,0 +1,82 @@
+version: 2
+
+models:
+  - name: int_bookings__enriched
+    description: Online bookings, with the price split into the room and the meals in the package. One row per booking.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "room_amount >= 0"
+    columns:
+      - name: booking_id
+        description: The booking's ID.
+        data_tests: [not_null, unique]
+      - name: booking_ref
+        description: The short reference the guest is given.
+        data_tests: [not_null]
+      - name: account_id
+        description: The account that made the booking.
+        data_tests: [not_null]
+      - name: hotel_code
+        description: The hotel.
+        data_tests: [not_null]
+      - name: status
+        description: Where the booking has got to.
+        data_tests: [not_null]
+      - name: channel
+        description: How it was booked.
+        data_tests: [not_null]
+      - name: package_code
+        description: Which meals are included.
+        data_tests: [not_null]
+      - name: group_ref
+        description: Shared by bookings that were made together.
+      - name: arrival_date
+        description: The first night.
+        data_tests: [not_null]
+      - name: departure_date
+        description: The day they leave.
+        data_tests: [not_null]
+      - name: nights
+        description: Number of nights.
+        data_tests: [not_null]
+      - name: rooms
+        description: Number of rooms.
+        data_tests: [not_null]
+      - name: room_nights
+        description: Rooms times nights.
+        data_tests: [not_null]
+      - name: adults
+        description: Adults in each room.
+        data_tests: [not_null]
+      - name: children
+        description: Children in each room.
+        data_tests: [not_null]
+      - name: room_amount
+        description: The price without the package's meals.
+        data_tests: [not_null]
+      - name: package_food_amount
+        description: The price of the package's meals.
+        data_tests: [not_null]
+      - name: total_amount
+        description: The whole price.
+        data_tests: [not_null]
+      - name: paid_amount
+        description: Payments that went through.
+        data_tests: [not_null]
+      - name: refunded_amount
+        description: Refunds that went through.
+        data_tests: [not_null]
+      - name: cancellation_fee
+        description: What was charged for cancelling, if anything.
+      - name: booked_at
+        description: When it was booked.
+        data_tests: [not_null]
+      - name: cancelled_at
+        description: When it was cancelled, if it was.
+      - name: updated_at
+        description: When the booking last changed.
+        data_tests: [not_null]
+      - name: loaded_at
+        description: When its newest change was loaded.
+        data_tests: [not_null]
