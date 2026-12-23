@@ -8,6 +8,10 @@ x-airflow: &airflow
   restart: unless-stopped
   environment: &airflow-environment
     ACME_ENV: ${ACME_ENV:?set in envs/<env>.env}
+    # MotherDuck, unless envs/<env>.env chooses Snowflake and names its account and user.
+    ACME_WAREHOUSE: ${ACME_WAREHOUSE:-motherduck}
+    SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT:-}
+    SNOWFLAKE_USER: ${SNOWFLAKE_USER:-}
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"

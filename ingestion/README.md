@@ -18,7 +18,7 @@ Python package that collects data from each source, saves it unchanged to S3 and
 
 Three files watch over the platform, and Airflow runs them: `alerts.py` sends alerts, `freshness.py` checks that the final tables were updated on time, and `old_files.py` checks that S3 deletes old files.
 
-`src/acme_ingestion/sources/` has one file per data source. `src/acme_ingestion/loaders/` copies saved files into the warehouse. There is a loader for MotherDuck, which every job uses, and one for the Snowflake trial, which no job uses yet.
+`src/acme_ingestion/sources/` has one file per data source. `src/acme_ingestion/loaders/` copies saved files into the warehouse. There is one loader for MotherDuck and one for the Snowflake trial. `warehouse.py` opens the one that `ACME_WAREHOUSE` names, which is MotherDuck unless you change it.
 
 `src/acme_ingestion/lambdas/` holds code that AWS Lambda runs. When a till file arrives in the lake's `inbox/` folder, `till_inbox.py` checks it and saves the good rows to `raw/`:
 

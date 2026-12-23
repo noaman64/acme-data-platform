@@ -5,7 +5,7 @@ FROM apache/airflow:3.4.1-python3.12@sha256:b988b8debfe3aa993395fb5d276547e50c0e
 # dbt gets its own Python environment, because its packages clash with Airflow's.
 COPY --chown=airflow:root transform /opt/airflow/transform
 RUN cd /opt/airflow/transform \
-    && UV_PROJECT_ENVIRONMENT=/opt/airflow/dbt_venv uv sync --locked --no-dev --no-cache \
+    && UV_PROJECT_ENVIRONMENT=/opt/airflow/dbt_venv uv sync --locked --no-dev --group snowflake --no-cache \
     && export MOTHERDUCK_TOKEN=unused \
     && /opt/airflow/dbt_venv/bin/dbt deps \
     && /opt/airflow/dbt_venv/bin/dbt parse \
@@ -20,7 +20,7 @@ RUN pip install --no-cache-dir \
     apache-airflow==3.4.1 \
     astronomer-cosmos==1.16.1 \
     /opt/airflow/reference \
-    /opt/airflow/ingestion
+    '/opt/airflow/ingestion[snowflake]'
 
 COPY --chown=airflow:root orchestration/dags /opt/airflow/dags
 

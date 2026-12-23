@@ -23,14 +23,22 @@ def save_results(project_dir: str, context: Any, **_: Any) -> None:
     jobs.save_dbt_results(Path(project_dir) / "target", f"{task.run_id}/{task.task_id}")
 
 
+# Filled in from AWS when each step runs. Airflow hides them in logs and on the website.
+# Snowflake's account and user come from the settings in orchestration/envs/.
+if os.environ.get("ACME_WAREHOUSE") == "snowflake":
+    PROFILES = PROJECT / "snowflake" / "profiles.yml"
+    LOGIN = {"SNOWFLAKE_PRIVATE_KEY": "{{ conn.acme_snowflake.password }}"}
+else:
+    PROFILES = PROJECT / "profiles.yml"
+    LOGIN = {"MOTHERDUCK_TOKEN": "{{ conn.acme_warehouse.password }}"}
+
 profile = ProfileConfig(
     profile_name="acme",
     target_name=os.environ.get("ACME_ENV", "dev"),
-    profiles_yml_filepath=PROJECT / "profiles.yml",
+    profiles_yml_filepath=PROFILES,
 )
 dbt_options: dict[str, Any] = {
-    # Filled in from AWS when each step runs. Airflow hides it in logs and on the website.
-    "env": {"MOTHERDUCK_TOKEN": "{{ conn.acme_warehouse.password }}"},
+    "env": LOGIN,
     "append_env": True,
     "install_deps": False,  # already in the image
     "callback": save_results,

@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from acme_ingestion import alerts
+from acme_ingestion.logins import warehouse_secret
 from airflow.sdk import (
     Asset,
     Connection,
@@ -17,13 +18,6 @@ from airflow.timetables.interval import CronDataIntervalTimetable
 
 # The company, and whether it can say what changed on a past day.
 COMPANIES = (("procurement", True), ("workforce", True), ("loyalty", False))
-
-
-def warehouse_token() -> str:
-    token = Connection.get("acme_warehouse").password
-    if not token:
-        raise ValueError("The acme_warehouse connection has no token")
-    return token
 
 
 def make_pipeline(source: str, can_read_the_past: bool) -> None:
@@ -83,14 +77,14 @@ def make_pipeline(source: str, can_read_the_past: bool) -> None:
         def load(manifests: list[str]) -> int:
             from acme_ingestion import jobs
 
-            return jobs.load(manifests, warehouse_token())
+            return jobs.load(manifests, warehouse_secret())
 
         @task(outlets=[Asset(f"raw.{source}")])
         def validate(manifests: list[str]) -> None:
             from acme_ingestion import jobs
 
-            jobs.validate(manifests, warehouse_token())
-            jobs.keep_newest_copies(manifests, warehouse_token())
+            jobs.validate(manifests, warehouse_secret())
+            jobs.keep_newest_copies(manifests, warehouse_secret())
 
         manifests = extract()
         load(manifests) >> validate(manifests)

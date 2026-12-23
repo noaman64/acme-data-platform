@@ -4,9 +4,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from acme_ingestion import alerts
+from acme_ingestion.logins import warehouse_secret
 from airflow.sdk import (
     Asset,
-    Connection,
     DeadlineAlert,
     DeadlineReference,
     SyncCallback,
@@ -82,23 +82,16 @@ def ingest_frankfurter() -> None:
     def load(manifests: list[str]) -> int:
         from acme_ingestion import jobs
 
-        return jobs.load(manifests, warehouse_token())
+        return jobs.load(manifests, warehouse_secret())
 
     @task(outlets=[RATES])
     def validate(manifests: list[str]) -> None:
         from acme_ingestion import jobs
 
-        jobs.validate(manifests, warehouse_token())
+        jobs.validate(manifests, warehouse_secret())
 
     manifests = extract()
     load(manifests) >> validate(manifests)
-
-
-def warehouse_token() -> str:
-    token = Connection.get("acme_warehouse").password
-    if not token:
-        raise ValueError("The acme_warehouse connection has no token")
-    return token
 
 
 ingest_frankfurter()

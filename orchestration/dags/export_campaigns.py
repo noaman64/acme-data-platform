@@ -4,14 +4,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from acme_ingestion import alerts
-from airflow.sdk import Connection, DeadlineAlert, DeadlineReference, SyncCallback, dag, task
-
-
-def warehouse_token() -> str:
-    token = Connection.get("acme_warehouse").password
-    if not token:
-        raise ValueError("The acme_warehouse connection has no token")
-    return token
+from acme_ingestion.logins import warehouse_secret
+from airflow.sdk import DeadlineAlert, DeadlineReference, SyncCallback, dag, task
 
 
 @dag(
@@ -48,7 +42,7 @@ def export_campaigns() -> None:
         from acme_ingestion import exports, jobs
 
         day = dag_run.run_after.date()
-        return jobs.export(exports.LAPSED_GUESTS, day, warehouse_token())
+        return jobs.export(exports.LAPSED_GUESTS, day, warehouse_secret())
 
     export_lapsed_guests()
 
