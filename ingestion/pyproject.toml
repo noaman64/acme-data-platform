@@ -7,6 +7,7 @@ requires-python = ">=3.12,<3.13"
 # The oldest versions that work, because Airflow needs slightly older ones than the latest.
 dependencies = [
     "boto3>=1.43",
+    "confluent-kafka>=2.16",
     # Fixed, because MotherDuck supports only certain versions.
     "duckdb==2.0.1",
     "httpx>=0.28",

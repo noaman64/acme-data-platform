@@ -1,0 +1,40 @@
+{
+  "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+  "tasks.max": "1",
+  "topic.prefix": "booking",
+
+  "database.hostname": "source-dbs",
+  "database.port": "5432",
+  "database.dbname": "booking",
+  "database.user": "booking_cdc",
+  "database.password": "${env:BOOKING_CDC_PASSWORD}",
+
+  "plugin.name": "pgoutput",
+  "slot.name": "booking_cdc",
+  "publication.name": "booking_changes",
+  "publication.autocreate.mode": "disabled",
+  "table.include.list": "public.accounts,public.bookings,public.booking_lines,public.payments",
+  "snapshot.mode": "initial",
+
+  "decimal.handling.mode": "string",
+  "time.precision.mode": "isostring",
+  "tombstones.on.delete": "false",
+  "skipped.operations": "none",
+  "heartbeat.interval.ms": "60000",
+
+  "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+  "key.converter.schemas.enable": "false",
+  "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+  "value.converter.schemas.enable": "false",
+
+  "topic.creation.default.partitions": "1",
+  "topic.creation.default.replication.factor": "1",
+  "topic.creation.default.cleanup.policy": "delete",
+  "topic.creation.default.retention.ms": "-1",
+  "topic.creation.default.compression.type": "zstd",
+  "topic.creation.groups": "heartbeat",
+  "topic.creation.heartbeat.include": "__debezium-heartbeat.*",
+  "topic.creation.heartbeat.partitions": "1",
+  "topic.creation.heartbeat.replication.factor": "1",
+  "topic.creation.heartbeat.retention.ms": "86400000"
+}

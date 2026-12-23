@@ -8,7 +8,7 @@ Python package that collects data from each source, saves it unchanged to S3 and
 |---|---|
 | `settings.py` | Reads settings, and stops if one is missing |
 | `logs.py` | Writes logs as JSON |
-| `windows.py` | Splits a date range into days that never overlap |
+| `windows.py` | Splits data into batches that never overlap |
 | `web_client.py` | Calls web services, and tries again when they fail |
 | `manifest.py` | Lists the files in a batch |
 | `raw_writer.py` | Saves records to S3, then writes the manifest |

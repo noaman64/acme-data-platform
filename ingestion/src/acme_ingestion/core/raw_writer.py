@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from acme_ingestion.core.manifest import FileEntry, Manifest, make_batch_id
-from acme_ingestion.core.windows import Window
+from acme_ingestion.core.windows import LogSlice, Window
 
 if TYPE_CHECKING:
     import pyarrow as pa
@@ -32,7 +32,7 @@ class RawWriter:
         self,
         source: str,
         entity: str,
-        window: Window,
+        window: Window | LogSlice,
         run_id: str,
         records: Iterable[Mapping[str, Any]],
     ) -> Manifest:
@@ -41,7 +41,7 @@ class RawWriter:
         return self._finish(source, entity, window, run_id, files)
 
     def write_table(
-        self, source: str, entity: str, window: Window, run_id: str, table: "pa.Table"
+        self, source: str, entity: str, window: Window | LogSlice, run_id: str, table: "pa.Table"
     ) -> Manifest:
         """Save a table as Parquet, which keeps each column's exact type.
 
@@ -58,7 +58,12 @@ class RawWriter:
         return self._finish(source, entity, window, run_id, [file])
 
     def _finish(
-        self, source: str, entity: str, window: Window, run_id: str, files: list[FileEntry]
+        self,
+        source: str,
+        entity: str,
+        window: Window | LogSlice,
+        run_id: str,
+        files: list[FileEntry],
     ) -> Manifest:
         manifest = Manifest(
             source=source,
@@ -96,7 +101,7 @@ class RawWriter:
         self,
         source: str,
         entity: str,
-        window: Window,
+        window: Window | LogSlice,
         run_id: str,
         rejected: Iterable[Mapping[str, Any]],
     ) -> None:
@@ -122,7 +127,7 @@ class RawWriter:
         )
 
 
-def manifest_key(source: str, entity: str, window: Window) -> str:
+def manifest_key(source: str, entity: str, window: Window | LogSlice) -> str:
     return f"{_folder('raw', source, entity, window)}/_manifest.json"
 
 
@@ -131,7 +136,7 @@ def read_manifest(s3: "S3Client", bucket: str, key: str) -> Manifest:
     return Manifest.model_validate_json(s3.get_object(Bucket=bucket, Key=key)["Body"].read())
 
 
-def _folder(area: str, source: str, entity: str, window: Window) -> str:
+def _folder(area: str, source: str, entity: str, window: Window | LogSlice) -> str:
     day = f"dt={window.start:%Y-%m-%d}"
     return f"{area}/{_safe(source)}/{_safe(entity)}/{day}/{window.label}"
 
