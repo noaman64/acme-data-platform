@@ -10,6 +10,8 @@ Python package that collects data from each source, saves it unchanged to S3 and
 | `logs.py` | Writes logs as JSON |
 | `windows.py` | Splits data into batches that never overlap |
 | `web_client.py` | Calls web services, and tries again when they fail |
+| `paging.py` | Reads long lists page by page, in the three usual ways |
+| `sign_in.py` | Signs in to web services |
 | `manifest.py` | Lists the files in a batch |
 | `raw_writer.py` | Saves records to S3, then writes the manifest |
 | `checking.py` | Checks each record, and says why any were rejected |
@@ -52,6 +54,14 @@ make copy-pms START=2024-02-01 END=2026-12-22
 ```
 
 After that, Airflow copies each hour's changes.
+
+To copy an outside company's past, with `make apis-up` running:
+
+```bash
+make copy-company SOURCE=workforce START=2024-12-23 END=2026-12-22
+```
+
+`SOURCE` can be `procurement`, `workforce` or `loyalty`. Each one is mostly a list of settings in `sources/companies.py`.
 
 ## How to test
 

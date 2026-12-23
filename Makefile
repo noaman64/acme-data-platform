@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build dbt-check airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies send-till-files test-lambda tf-plan
+.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build dbt-check airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies copy-company send-till-files test-lambda tf-plan
 
 # How to run dbt, which has its own environment.
 DBT = uv run --directory transform
@@ -47,6 +47,11 @@ pipeline: extract load
 # make copy-pms START=2024-02-01 END=2026-12-22
 copy-pms:
 	uv run --env-file .env --env-file services/source_dbs/.env acme-ingest copy-pms --start $(START) --end $(END)
+
+# Copy an outside company's past into the warehouse:
+# make copy-company SOURCE=workforce START=2024-12-23 END=2026-12-23
+copy-company:
+	uv run --env-file .env --env-file services/source_dbs/.env acme-ingest copy-company --source $(SOURCE) --start $(START) --end $(END)
 
 # Build and test the dbt tables, for example: make dbt-build ENV=dev
 dbt-build:
