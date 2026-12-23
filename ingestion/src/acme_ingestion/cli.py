@@ -29,6 +29,15 @@ def load(source: str, entity: str, start: date, end: date) -> None:
     jobs.load(manifests, token.get_secret_value())
 
 
+def reload(source: str, entity: str) -> None:
+    """Load everything S3 still holds for one raw table, without asking the source again."""
+    token = Settings().motherduck_token
+    if token is None:
+        raise ValueError("MOTHERDUCK_TOKEN is not set")
+    rows = jobs.reload_from_s3(source, entity, token.get_secret_value())
+    log.info("reloaded", extra={"source": source, "entity": entity, "rows": rows})
+
+
 def copy_pms(start: date, end: date) -> None:
     """Copy the front desk database's past, a month at a time, into S3 and the warehouse."""
     settings = Settings()
@@ -107,6 +116,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
         command.add_argument(
             "--end", required=True, type=date.fromisoformat, help="this day is not included"
         )
+    again = commands.add_parser("reload", help=reload.__doc__)
+    again.add_argument("--source", required=True)
+    again.add_argument("--entity", required=True)
     copy = commands.add_parser("copy-pms", help=copy_pms.__doc__)
     commands.add_parser("copy-truth", help=copy_truth.__doc__)
     weather = commands.add_parser("copy-weather", help=copy_weather.__doc__)
@@ -119,7 +131,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         )
     options = parser.parse_args(arguments)
     if (
-        not options.command.startswith("copy-")
+        options.command in ("extract", "load")
         and (options.source, options.entity) not in jobs.EXTRACTORS
     ):
         known = ", ".join(f"{s} {e}" for s, e in jobs.EXTRACTORS)
@@ -135,6 +147,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
             copy_weather(options.start, options.end)
         elif options.command == "copy-company":
             copy_company(options.source, options.start, options.end)
+        elif options.command == "reload":
+            reload(options.source, options.entity)
         else:
             run = extract if options.command == "extract" else load
             run(options.source, options.entity, options.start, options.end)

@@ -26,3 +26,10 @@ def test_unknown_source_is_refused() -> None:
     options = "extract --source nope --entity rates --start 2026-10-01 --end 2026-10-02"
     with pytest.raises(SystemExit):
         cli.main(options.split())
+
+
+def test_reload_passes_the_options_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[object, ...]] = []
+    monkeypatch.setattr(cli, "reload", lambda *options: calls.append(options))
+    assert cli.main("reload --source pms --entity stays".split()) == 0
+    assert calls == [("pms", "stays")]

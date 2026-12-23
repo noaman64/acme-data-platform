@@ -38,13 +38,14 @@ dbt_options: dict[str, Any] = {
 
 
 @dag(
-    # Runs when ingest_frankfurter marks its data as updated, not at a set time.
-    schedule=[Asset("raw.frankfurter.rates")],
+    # Runs once both have new data, not at a set time. The till files are the last daily data
+    # to arrive, at 06:15 UTC, and without them yesterday's sales would be missing.
+    schedule=[Asset("raw.frankfurter.rates"), Asset("raw.epos")],
     catchup=False,
     max_active_runs=1,
     # Each step starts its own copy of dbt, which needs about 200 MB of memory.
     max_active_tasks=4,
-    # The rates are due by 06:00 UTC, so the tables are ready by 07:00.
+    # The till files are loaded soon after 06:15 UTC, so the tables are ready by 08:00.
     deadline=DeadlineAlert(
         reference=DeadlineReference.DAGRUN_QUEUED_AT,
         interval=timedelta(hours=1),

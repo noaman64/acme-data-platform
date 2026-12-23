@@ -16,7 +16,9 @@ x-airflow: &airflow
     AIRFLOW__API__BASE_URL: http://localhost:${AIRFLOW_PORT:-8080}
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://api-server:8080/execution/
     # This database is reachable only from these containers, so the password is not a secret.
-    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:airflow@postgres/airflow
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: &airflow-database postgresql+psycopg://airflow:airflow@postgres/airflow
+    # Airflow hides the line above from tasks. The clean_up pipeline needs it, to delete old records.
+    ACME_AIRFLOW_DATABASE: *airflow-database
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
     # Encrypts saved logins, and signs the passes that tasks use. Must match in every container.
     AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?start with make up}
@@ -29,6 +31,13 @@ x-airflow: &airflow
       "variables_prefix": "/acme-dp/${ACME_ENV}/airflow/variables",
       "config_prefix": null}
     AIRFLOW__SECRETS__USE_CACHE: "true"
+    # Each step's log is copied to S3 when it ends, so logs outlive this computer. Airflow
+    # hides saved logins before it writes a log, so they are hidden in S3 too.
+    AIRFLOW__LOGGING__REMOTE_LOGGING: "true"
+    AIRFLOW__LOGGING__REMOTE_BASE_LOG_FOLDER: s3://${ARTIFACTS_BUCKET:?start with make up}/airflow-logs
+    AIRFLOW__LOGGING__REMOTE_LOG_CONN_ID: aws_default
+    # Holds no login, so Airflow uses the AWS_PROFILE below.
+    AIRFLOW_CONN_AWS_DEFAULT: aws://
     AWS_PROFILE: ${AWS_PROFILE:?set in envs/<env>.env}
     AWS_CONFIG_FILE: /aws/config
     AWS_SHARED_CREDENTIALS_FILE: /aws/credentials

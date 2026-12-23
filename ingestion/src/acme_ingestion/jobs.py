@@ -323,3 +323,34 @@ def save_dbt_results(folder: Path, name: str) -> list[str]:
             s3.put_object(Bucket=bucket, Key=key, Body=(folder / file).read_bytes())
             saved.append(key)
     return saved
+
+
+def reload_from_s3(source: str, entity: str, motherduck_token: str) -> int:
+    """Load everything S3 still holds for one raw table, without asking the source again.
+
+    Safe to repeat, because each batch replaces its earlier copy. Returns the number of rows.
+    """
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    bucket = read_setting(settings, "lake_bucket")
+    pages = s3.get_paginator("list_objects_v2").paginate(
+        Bucket=bucket, Prefix=f"raw/{source}/{entity}/"
+    )
+    found = [item["Key"] for page in pages for item in page.get("Contents", [])]
+    keys = [key for key in found if key.endswith("/_manifest.json")]
+    if not keys:
+        raise ValueError(f"S3 holds nothing for {source} {entity}")
+    manifests = read_manifests(s3, bucket, keys)
+    if _is_whole_list(source, entity):
+        # Older copies may hold people who have since asked to be deleted.
+        keys = [max(keys, key=lambda key: manifests[key].window_end)]
+    if any(file.key.endswith(".parquet") for key in keys for file in manifests[key].files):
+        return load(keys, motherduck_token)
+    return load_together(keys, motherduck_token)
+
+
+def _is_whole_list(source: str, entity: str) -> bool:
+    """Whether each batch is a complete copy, so that only the newest one counts."""
+    if source == pms.SOURCE:
+        return entity in {pms.key_list(table) for table in pms.KEY_TABLES}
+    return source in companies.COMPANIES and companies.COMPANIES[source].is_whole(entity)
