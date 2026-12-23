@@ -28,6 +28,8 @@ Staging marks bad rows instead of dropping them, for example `has_known_package`
 
 Their columns and types are fixed by contracts, so a change that would break a report fails here first. Guests' and employees' personal details are readable only in prod. Elsewhere they are replaced by codes.
 
+Each one must be updated by 07:00 UTC every day. `update_by_utc` in `dbt_project.yml` sets this, and Airflow checks it every morning.
+
 `fct_bookings` and `fct_epos_check_lines` only process rows loaded in the last few days. After changing how they work, rebuild them from the start with `dbt build --full-refresh --select <name>`.
 
 dbt has its own Python environment here, because its packages often clash with others.

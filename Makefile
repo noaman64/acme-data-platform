@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build copy-raw dbt-local dbt-check lint-sql fix-sql dbt-review dbt-docs metrics airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies copy-company copy-weather copy-truth send-till-files test-lambda tf-plan
+.PHONY: setup lint test warehouse-setup extract load reload pipeline copy-pms dbt-build copy-raw dbt-local dbt-check lint-sql fix-sql dbt-review dbt-docs metrics airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies copy-company copy-weather copy-truth send-till-files test-lambda tf-plan
 
 # How to run dbt, which has its own environment.
 DBT = uv run --directory transform
@@ -34,6 +34,11 @@ extract:
 # Load collected data into the warehouse. Takes the same options as extract.
 load:
 	uv run --env-file .env acme-ingest load --source $(SOURCE) --entity $(ENTITY) --start $(START) --end $(END)
+
+# Load everything S3 still holds for one raw table, without asking the source again:
+# make reload SOURCE=pms ENTITY=stays
+reload:
+	uv run --env-file .env acme-ingest reload --source $(SOURCE) --entity $(ENTITY)
 
 # Collect, load, then build the dbt tables, in the environment named in .env.
 # Takes the same options as extract. Stops if a stage fails.

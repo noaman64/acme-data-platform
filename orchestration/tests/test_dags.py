@@ -1,9 +1,12 @@
 """Checks every pipeline file. Run inside the Airflow image with "make test-dags"."""
 
+import json
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
+from acme_ingestion import alerts
 from airflow.dag_processing.dagbag import DagBag
 from airflow.timetables.interval import CronDataIntervalTimetable
 
@@ -126,3 +129,56 @@ def test_weather_has_one_step_per_hotel(dags: DagBag) -> None:
     dag = dags.dags["ingest_open_meteo"]
     assert dag.get_task("extract").is_mapped
     assert dag.get_task("load").upstream_task_ids == {"extract"}
+
+
+def test_every_alert_comes_from_the_shared_code(dags: DagBag) -> None:
+    """That code adds the severity, the owner and the link to a runbook."""
+    for name, dag in dags.dags.items():
+        for deadline in dag.deadline if isinstance(dag.deadline, list) else [dag.deadline]:
+            assert deadline.callback.path == "acme_ingestion.alerts.run_late", name
+        for task in dag.tasks:
+            callbacks = task.on_failure_callback
+            callbacks = callbacks if isinstance(callbacks, list | tuple) else [callbacks]
+            assert list(callbacks) == [alerts.task_failed], f"{task.task_id} in {name}"
+            assert task.owner == alerts.OWNER
+
+
+def test_every_final_table_has_a_freshness_target() -> None:
+    from acme_ingestion.freshness import read_targets
+
+    manifest = Path("/opt/airflow/transform/target/manifest.json")
+    nodes = json.loads(manifest.read_text())["nodes"].values()
+    final = {
+        node["name"]
+        for node in nodes
+        if node["resource_type"] == "model" and node["path"].startswith("marts/")
+    }
+    assert final
+    assert set(read_targets(manifest)) == final
+
+
+def test_targets_are_checked_after_they_are_due(dags: DagBag) -> None:
+    from acme_ingestion.freshness import read_targets
+
+    latest = max(read_targets(Path("/opt/airflow/transform/target/manifest.json")).values())
+    minute, hour, *_ = dags.dags["check_freshness_targets"].schedule.split()
+    assert (int(hour), int(minute)) > (latest.hour, latest.minute)
+
+
+def test_late_tables_are_reported_even_if_saving_fails(dags: DagBag) -> None:
+    dag = dags.dags["check_freshness_targets"]
+    assert dag.get_task("report").upstream_task_ids == {"check"}
+    assert dag.get_task("save").upstream_task_ids == {"check"}
+
+
+def test_clean_up_only_deletes_old_airflow_records(dags: DagBag) -> None:
+    dag = dags.dags["clean_up"]
+    assert set(dag.task_ids) == {"delete_old_airflow_records", "check_old_files"}
+    command = dag.get_task("delete_old_airflow_records").bash_command
+    assert command.count("airflow db") == 1
+    assert "airflow db clean" in command
+    assert "90 days ago" in command
+    # Nothing here may reach the warehouse, where raw data and snapshots are.
+    source = Path(dag.fileloc).read_text()
+    assert "Connection" not in source
+    assert "MOTHERDUCK" not in source.upper()

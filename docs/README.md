@@ -1,6 +1,6 @@
 # Docs
 
-Decision records, runbooks (step-by-step fixes for known problems) and coding standards.
+Decision records, [runbooks](runbooks/README.md) (step-by-step fixes for known problems), coding standards, and a [template](incidents/0000-template.md) for writing up what went wrong.
 
 ## How to run
 
