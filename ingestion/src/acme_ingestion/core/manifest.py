@@ -5,7 +5,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from acme_ingestion.core.windows import Window
+from acme_ingestion.core.windows import LogSlice, Window
 
 
 class FileEntry(BaseModel):
@@ -36,7 +36,7 @@ class Manifest(BaseModel):
         return sum(file.rows for file in self.files)
 
 
-def make_batch_id(source: str, entity: str, window: Window) -> str:
+def make_batch_id(source: str, entity: str, window: Window | LogSlice) -> str:
     """Always the same for the same source, entity and window.
 
     Loading uses it to replace a batch instead of adding it twice.

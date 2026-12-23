@@ -1,0 +1,9 @@
+# Redpanda's settings, read once, the first time it starts.
+
+# Never forget how far each environment has read. Normally Redpanda forgets after a week
+# without a reader, which would make a paused environment read everything again.
+group_offset_retention_sec: null
+# Topics are made by Debezium, with the settings in booking.json. A misspelt name is an error.
+auto_create_topics_enabled: false
+# Don't send usage figures to Redpanda's makers.
+enable_metrics_reporter: false

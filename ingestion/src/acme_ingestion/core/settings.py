@@ -15,5 +15,7 @@ class Settings(BaseSettings):
     aws_region: str = "eu-west-2"
     # SecretStr hides the value if the settings are ever printed. Only loading needs it.
     motherduck_token: SecretStr | None = None
+    # Where to find the booking platform's changes.
+    kafka_servers: str = "redpanda:9092"
     # Only used when copying the front desk database from this computer, not from Airflow.
     pms_reader_password: SecretStr | None = None

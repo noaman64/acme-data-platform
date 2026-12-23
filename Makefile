@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build dbt-check airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down tf-plan
+.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build dbt-check airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc tf-plan
 
 # How to run dbt, which has its own environment.
 DBT = uv run --directory transform
@@ -87,6 +87,25 @@ simulator-down:
 # Test the source databases on a temporary copy.
 test-sources:
 	./scripts/source_dbs.sh test
+
+# Start or stop change data capture, which records every change on the booking platform.
+cdc-up:
+	./scripts/cdc.sh up
+
+cdc-down:
+	./scripts/cdc.sh down
+
+# Show whether it is running and how much it still has to read.
+cdc-status:
+	./scripts/cdc.sh status
+
+# Copy every table again. Only needed if Debezium was off so long that it lost its place.
+cdc-recopy:
+	./scripts/cdc.sh recopy
+
+# Test change data capture on a temporary copy.
+test-cdc:
+	./scripts/cdc.sh test
 
 # Start or stop Airflow, for example: make up ENV=dev
 up:

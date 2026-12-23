@@ -1,4 +1,7 @@
-"""Time windows. Each includes its start but not its end, so they never overlap."""
+"""How data is split into batches.
+
+Time windows include their start but not their end, so they never overlap.
+"""
 
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -22,6 +25,21 @@ class Window:
         """Used in folder names, for example 20261001T000000Z__20261002T000000Z."""
         pattern = "%Y%m%dT%H%M%SZ"
         return f"{self.start.strftime(pattern)}__{self.end.strftime(pattern)}"
+
+
+@dataclass(frozen=True)
+class LogSlice:
+    """Part of a stream of changes, named after its first change instead of a time range."""
+
+    start: datetime
+    end: datetime
+    first_offset: int
+
+    @property
+    def label(self) -> str:
+        """For example 20261223T114822Z__000000160288. The time tells apart two streams
+        that both start from 0, such as before and after a new full copy."""
+        return f"{self.start:%Y%m%dT%H%M%SZ}__{self.first_offset:012d}"
 
 
 def daily_windows(start: date, end: date) -> Iterator[Window]:

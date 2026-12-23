@@ -81,3 +81,13 @@ def test_front_desk_run_covers_one_hour(dags: DagBag) -> None:
     assert dag.catchup, "a missed hour would never be read"
     assert dag.get_task("load").upstream_task_ids == {"extract"}
     assert "load" in dag.get_task("validate").upstream_task_ids
+
+
+def test_booking_place_is_saved_last(dags: DagBag) -> None:
+    """Saving it any earlier could skip changes that never reached the warehouse."""
+    dag = dags.dags["ingest_booking_cdc"]
+    assert "extract" in dag.get_task("load").upstream_task_ids
+    assert "load" in dag.get_task("validate").upstream_task_ids
+    assert "validate" in dag.get_task("save_place").upstream_task_ids
+    assert dag.get_task("save_place").downstream_task_ids == set()
+    assert dag.max_active_runs == 1

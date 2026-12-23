@@ -19,7 +19,7 @@ from acme_ingestion.core.settings import Settings
 from acme_ingestion.core.web_client import WebClient
 from acme_ingestion.core.windows import Window
 from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
-from acme_ingestion.sources import frankfurter, pms
+from acme_ingestion.sources import booking_cdc, frankfurter, pms
 
 log = logging.getLogger(__name__)
 
@@ -89,6 +89,31 @@ def _read_pms(
             for window in windows
             for manifest in read(connection, writer, window, run_id)
         ]
+
+
+def extract_booking_changes() -> tuple[list[str], dict[str, int]]:
+    """Copy new changes on the booking platform to S3.
+
+    Returns where each manifest is, and the places to pass to save_booking_place.
+    """
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    writer = RawWriter(s3, read_setting(settings, "lake_bucket"), code_version=code_version())
+    consumer = booking_cdc.open_consumer(settings.kafka_servers, settings.acme_env)
+    try:
+        return booking_cdc.extract_changes(consumer, writer, make_run_id())
+    finally:
+        consumer.close()
+
+
+def save_booking_place(places: Mapping[str, int]) -> None:
+    """Don't read these changes again. Only call this once they are safely loaded."""
+    settings = Settings()
+    consumer = booking_cdc.open_consumer(settings.kafka_servers, settings.acme_env)
+    try:
+        booking_cdc.save_place(consumer, places)
+    finally:
+        consumer.close()
 
 
 def find_deleted_pms_rows(manifests: Iterable[str], motherduck_token: str) -> dict[str, int]:
