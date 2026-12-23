@@ -23,6 +23,7 @@ dbt_packages/
 logs/
 
 # DuckDB
+.local/
 *.duckdb
 
 # Private notes

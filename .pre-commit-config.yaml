@@ -29,3 +29,13 @@ repos:
     hooks:
       - id: terraform_fmt
       - id: terraform_tflint
+
+  # Checks the style of the SQL. It uses dbt from this project, so it isn't downloaded.
+  - repo: local
+    hooks:
+      - id: sqlfluff
+        name: sqlfluff
+        entry: make lint-sql
+        language: system
+        files: ^transform/.*\.sql$
+        pass_filenames: false

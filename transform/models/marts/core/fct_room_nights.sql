@@ -34,6 +34,7 @@ select
 from nights
 inner join guests on cast(nights.guest_no as varchar) = guests.source_id
 inner join versions
-    on guests.guest_id = versions.guest_id
-    and {{ utc('nights.night') }} >= versions.valid_from
-    and ({{ utc('nights.night') }} < versions.valid_to or versions.valid_to is null)
+    on
+        guests.guest_id = versions.guest_id
+        and {{ utc('nights.night') }} >= versions.valid_from
+        and ({{ utc('nights.night') }} < versions.valid_to or versions.valid_to is null)

@@ -1,3 +1,4 @@
+-- depends_on: {{ ref('stg_booking__bookings') }}
 {{
     config(
         materialized='incremental',
@@ -7,7 +8,7 @@
         post_hook="
             {% if is_incremental() %}
             delete from {{ this }}
-            where booking_id not in (select booking_id from {{ ref('int_bookings__enriched') }})
+            where booking_id not in (select booking_id from {{ ref('stg_booking__bookings') }})
             {% endif %}
         "
     )
@@ -49,9 +50,6 @@ final as (
         cast(bookings.nights as integer) as nights,
         cast(bookings.rooms as integer) as rooms,
         cast(bookings.room_nights as integer) as room_nights,
-        cast(
-            {{ dbt.datediff(uk_date('bookings.booked_at'), 'bookings.arrival_date', 'day') }} as integer
-        ) as days_ahead,
         bookings.room_amount,
         bookings.package_food_amount,
         bookings.total_amount,
@@ -65,13 +63,17 @@ final as (
     from bookings
     inner join guests on bookings.account_id = guests.source_id
     inner join versions
-        on guests.guest_id = versions.guest_id
-        and bookings.booked_at >= versions.valid_from
-        and (bookings.booked_at < versions.valid_to or versions.valid_to is null)
+        on
+            guests.guest_id = versions.guest_id
+            and bookings.booked_at >= versions.valid_from
+            and (bookings.booked_at < versions.valid_to or versions.valid_to is null)
 
 )
 
-select final.*
+select
+    final.*,
+    cast({{ time_between('day', 'final.booked_on', 'final.arrival_date') }} as integer)
+        as days_ahead
 from final
 {% if is_incremental() %}
 left join {{ this }} as saved on final.booking_id = saved.booking_id

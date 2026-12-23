@@ -48,20 +48,23 @@ worked as (
         clock_ins.clock_in_id is not null and clock_ins.clocked_out_at is null
             as forgot_to_clock_out,
         -- Someone who forgot to clock out is paid until the shift was due to end.
-        cast(
-            coalesce(
-                {{ dbt.datediff(
-                    'clock_ins.clocked_in_at',
-                    'coalesce(clock_ins.clocked_out_at, shifts.ends_at)',
-                    'minute'
-                ) }}, 0
-            ) as decimal(12, 2)
-        ) / 60 as hours_worked,
-        cast({{ dbt.datediff('shifts.starts_at', 'shifts.ends_at', 'minute') }} as decimal(12, 2))
-        / 60 as hours_planned
+        clock_ins.clocked_in_at as paid_from,
+        coalesce(clock_ins.clocked_out_at, shifts.ends_at) as paid_until
     from shifts
     left join clock_ins on shifts.shift_id = clock_ins.shift_id
     left join employees on shifts.employee_id = employees.employee_id
+
+),
+
+with_hours as (
+
+    select
+        *,
+        cast({{ time_between('minute', 'starts_at', 'ends_at') }} / 60.0 as decimal(8, 2))
+            as hours_planned,
+        coalesce({{ time_between('minute', 'paid_from', 'paid_until') }}, 0) / 60.0
+            as exact_hours_worked
+    from worked
 
 )
 
@@ -77,12 +80,13 @@ select
     worked.clocked_out_at,
     worked.is_missed,
     worked.forgot_to_clock_out,
-    cast(worked.hours_planned as decimal(8, 2)) as hours_planned,
-    cast(worked.hours_worked as decimal(8, 2)) as hours_worked,
+    worked.hours_planned,
+    cast(worked.exact_hours_worked as decimal(8, 2)) as hours_worked,
     rates.hourly_rate,
-    {{ money('worked.hours_worked * rates.hourly_rate') }} as cost
-from worked
+    {{ money('worked.exact_hours_worked * rates.hourly_rate') }} as cost
+from with_hours as worked
 left join rates
-    on worked.employee_id = rates.employee_id
-    and worked.shift_date >= rates.valid_from
-    and (worked.shift_date < rates.valid_to or rates.valid_to is null)
+    on
+        worked.employee_id = rates.employee_id
+        and worked.shift_date >= rates.valid_from
+        and (worked.shift_date < rates.valid_to or rates.valid_to is null)

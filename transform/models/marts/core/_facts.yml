@@ -487,6 +487,9 @@ unit_tests:
           - {booking_id: before, account_id: a, booked_at: '2026-05-31 09:00:00+00', arrival_date: 2026-07-01}
           - {booking_id: exactly, account_id: a, booked_at: '2026-06-01 09:00:00+00', arrival_date: 2026-07-01}
           - {booking_id: after, account_id: a, booked_at: '2026-06-30 23:30:00+00', arrival_date: 2026-07-03}
+      # Only used to remove deleted bookings afterwards.
+      - input: ref('stg_booking__bookings')
+        rows: []
       - input: ref('int_guests__matched')
         rows:
           - {guest_id: one, source_system: booking, source_id: a}

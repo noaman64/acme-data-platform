@@ -3,7 +3,7 @@ version: 2
 sources:
   - name: truth
     description: The simulator's true answers. Only used to mark the guest matching.
-    database: raw_dev
+    database: "raw_{{ target.name }}"
     schema: truth
     tables:
       - name: person_records

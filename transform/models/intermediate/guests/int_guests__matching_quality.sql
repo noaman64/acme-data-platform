@@ -1,6 +1,6 @@
 {# Compares our matching with the simulator's true answers. A real company could not do this.
-   Only in dev, where the answers are copied by "make copy-truth". #}
-{{ config(enabled=target.name == 'dev') }}
+   Only in dev, where "make copy-truth" copies the answers, and in a local copy of dev. #}
+{{ config(enabled=target.name in ('dev', 'local')) }}
 
 with matched as (
 
@@ -22,8 +22,9 @@ records as (
         answers.person_id
     from matched
     inner join answers
-        on matched.source_system = answers.source_system
-        and matched.source_id = answers.source_id
+        on
+            matched.source_system = answers.source_system
+            and matched.source_id = answers.source_id
 
 ),
 
@@ -31,21 +32,30 @@ records as (
 our_pairs as (
 
     select sum(size * (size - 1) / 2) as pairs
-    from (select count(*) as size from records group by guest_id) as sizes
+    from (
+        select count(*) as size from records
+        group by guest_id
+    ) as sizes
 
 ),
 
 true_pairs as (
 
     select sum(size * (size - 1) / 2) as pairs
-    from (select count(*) as size from records group by person_id) as sizes
+    from (
+        select count(*) as size from records
+        group by person_id
+    ) as sizes
 
 ),
 
 right_pairs as (
 
     select sum(size * (size - 1) / 2) as pairs
-    from (select count(*) as size from records group by guest_id, person_id) as sizes
+    from (
+        select count(*) as size from records
+        group by guest_id, person_id
+    ) as sizes
 
 )
 

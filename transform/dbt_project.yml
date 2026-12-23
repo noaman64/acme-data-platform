@@ -12,6 +12,11 @@ clean-targets: ["target", "dbt_packages"]
 
 flags:
   send_anonymous_usage_stats: false
+  duckdb_float_as_double: true
+
+vars:
+  dbt_project_evaluator:
+    marts_prefixes: [fct_, dim_, mart_]
 
 models:
   acme:
@@ -41,9 +46,19 @@ models:
       +materialized: table
       +schema: marts
       +access: public
+  # Only switched on by "make dbt-review", because it makes about 50 tables of its own.
+  dbt_project_evaluator:
+    +enabled: "{{ env_var('DBT_REVIEW', 'false') == 'true' }}"
+    +schema: review
 
 seeds:
+  # Our own list of exceptions is used instead of the package's empty one.
+  dbt_project_evaluator:
+    +enabled: false
   acme:
+    dbt_project_evaluator_exceptions:
+      +enabled: "{{ env_var('DBT_REVIEW', 'false') == 'true' }}"
+      +schema: review
     +schema: seeds
     +meta:
       owner: data-platform
@@ -51,3 +66,6 @@ seeds:
 data_tests:
   acme:
     +group: data_platform
+  # Fail, not just warn, so that nothing gets through by accident.
+  dbt_project_evaluator:
+    +severity: error

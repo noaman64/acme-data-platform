@@ -16,6 +16,11 @@ sources:
             error_after: {count: 3, period: day}
       - name: guests_keys
         description: Every guest number that existed when the list was made, once a week.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 9, period: day}
+            error_after: {count: 16, period: day}
       - name: stays
         description: Stays, including ones that have not started.
         config:
@@ -25,6 +30,11 @@ sources:
             error_after: {count: 3, period: day}
       - name: stays_keys
         description: Every stay number that existed when the list was made.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 9, period: day}
+            error_after: {count: 16, period: day}
       - name: room_assignments
         description: Which room each stay used.
         config:
@@ -34,6 +44,11 @@ sources:
             error_after: {count: 3, period: day}
       - name: room_assignments_keys
         description: Every assignment number that existed when the list was made.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 9, period: day}
+            error_after: {count: 16, period: day}
       - name: folios
         description: Guests' bills.
         config:
@@ -43,6 +58,11 @@ sources:
             error_after: {count: 3, period: day}
       - name: folios_keys
         description: Every bill number that existed when the list was made.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 9, period: day}
+            error_after: {count: 16, period: day}
       - name: folio_charges
         description: The lines on each bill.
         config:
@@ -52,6 +72,11 @@ sources:
             error_after: {count: 3, period: day}
       - name: folio_charges_keys
         description: Every charge number that existed when the list was made.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 9, period: day}
+            error_after: {count: 16, period: day}
       - name: business_dates
         description: Each hotel's current trading day.
         config:

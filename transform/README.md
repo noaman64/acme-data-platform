@@ -5,6 +5,7 @@ The dbt project, which turns raw tables into tested, documented tables for repor
 - `models/staging/`: one view per raw table, with proper names and types. No business rules.
 - `models/intermediate/`: steps in between, such as splitting a stay into nights. Not for reports.
 - `models/marts/`: the final tables that people use.
+- `models/semantic/`: one shared definition of each measure, such as RevPAR.
 - `seeds/`: small lists that hardly ever change, such as what the front desk's codes mean.
 - `snapshots/`: history that a source doesn't keep itself.
 - `macros/`: pieces of SQL that several models share. SQL that differs between warehouses lives here.
@@ -40,10 +41,33 @@ make dbt-build ENV=dev
 
 If a test fails, the tables that depend on it are not rebuilt, so bad data stops there.
 
+To ask for a measure by name:
+
+```bash
+make metrics METRICS=revpar,occupancy_percent BY=hotel__region
+```
+
 ## How to test
 
-`make dbt-build` runs the data tests. To check the project without connecting to the warehouse:
+While you work, use a copy of dev's raw data on your own computer. It is free and quicker than MotherDuck, whose free plan only allows a little computing a day:
+
+```bash
+make copy-raw                      # once, or when you want newer data
+make dbt-local                     # build and test everything
+make dbt-local ONLY=fct_bookings+  # one table and what depends on it
+```
+
+To check the project without any data:
 
 ```bash
 make dbt-check
 ```
+
+To check the style of the SQL, and the project against dbt's own advice:
+
+```bash
+make lint-sql
+make dbt-review
+```
+
+`make fix-sql` puts most style problems right. The rules are in [the standards](../docs/standards/dbt-sql.md).

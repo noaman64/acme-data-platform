@@ -45,6 +45,7 @@ select
     with_guest.closed_at
 from with_guest
 left join versions
-    on with_guest.guest_id = versions.guest_id
-    and with_guest.opened_at >= versions.valid_from
-    and (with_guest.opened_at < versions.valid_to or versions.valid_to is null)
+    on
+        with_guest.guest_id = versions.guest_id
+        and with_guest.opened_at >= versions.valid_from
+        and (with_guest.opened_at < versions.valid_to or versions.valid_to is null)

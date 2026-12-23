@@ -8,7 +8,8 @@ days as (
 
     select cast(date_day as date) as rate_date
     from {{ ref('int_dates') }}
-    where date_day <= current_date
+    where
+        date_day <= current_date
         and date_day >= (select min(rates.rate_date) from rates)
 
 ),
@@ -29,8 +30,9 @@ every_day as (
     from days
     cross join currencies
     left join rates
-        on days.rate_date = rates.rate_date
-        and currencies.currency = rates.quote_currency
+        on
+            days.rate_date = rates.rate_date
+            and currencies.currency = rates.quote_currency
 
 ),
 
