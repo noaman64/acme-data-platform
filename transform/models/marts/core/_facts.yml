@@ -1,0 +1,504 @@
+version: 2
+
+models:
+  - name: dim_guests
+    description: Guests from every system, with the history of where they live. One row per person for each time they moved. Personal details are hidden outside prod.
+    config:
+      contract: {enforced: true}
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [guest_id, valid_from]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "valid_to is null or valid_to > valid_from"
+    columns:
+      - name: guest_key
+        data_type: varchar
+        description: This version of the guest. Fact tables use it.
+        data_tests: [not_null, unique]
+      - name: guest_id
+        data_type: varchar
+        description: The person. The same in every version.
+        data_tests: [not_null]
+      - name: first_name
+        data_type: varchar
+        description: First name now.
+        config:
+          meta:
+            contains_pii: true
+      - name: last_name
+        data_type: varchar
+        description: Last name now.
+        config:
+          meta:
+            contains_pii: true
+      - name: email
+        data_type: varchar
+        description: Email now.
+        config:
+          meta:
+            contains_pii: true
+      - name: phone
+        data_type: varchar
+        description: Phone number now.
+        config:
+          meta:
+            contains_pii: true
+      - name: home_region
+        data_type: varchar
+        description: Where they lived during this version. Unknown if they never stayed.
+        data_tests: [not_null]
+      - name: loyalty_tier
+        data_type: varchar
+        description: Their loyalty level now.
+      - name: has_marketing_consent
+        data_type: boolean
+        description: Whether they agree to marketing now.
+        data_tests: [not_null]
+      - name: first_seen_at
+        data_type: timestamp with time zone
+        description: When any system first heard of them.
+        data_tests: [not_null]
+      - name: valid_from
+        data_type: timestamp with time zone
+        description: When this version starts. The first one also covers everything earlier.
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: timestamp with time zone
+        description: When this version ends. Empty for the current one.
+      - name: is_current
+        data_type: boolean
+        description: Whether this is the newest version.
+        data_tests: [not_null]
+
+  - name: fct_bookings
+    description: Online bookings. One row per booking.
+    config:
+      contract: {enforced: true}
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "total_amount >= 0"
+    columns:
+      - name: booking_id
+        data_type: varchar
+        description: The booking's ID.
+        data_tests: [not_null, unique]
+      - name: booking_ref
+        data_type: varchar
+        description: The short reference the guest is given.
+        data_tests: [not_null]
+      - name: guest_key
+        data_type: varchar
+        description: The guest, as they were at the time.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_guests')
+                field: guest_key
+              config:
+                severity: warn
+      - name: hotel_code
+        data_type: varchar
+        description: The hotel.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hotels')
+                field: hotel_code
+              config:
+                severity: warn
+      - name: booked_on
+        data_type: date
+        description: The UK date it was booked.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+              config:
+                severity: warn
+      - name: arrival_date
+        data_type: date
+        description: The first night.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+              config:
+                severity: warn
+      - name: departure_date
+        data_type: date
+        description: The day they leave.
+        data_tests: [not_null]
+      - name: status
+        data_type: varchar
+        description: Where the booking has got to.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [pending, confirmed, cancelled]
+      - name: channel
+        data_type: varchar
+        description: How it was booked.
+        data_tests: [not_null]
+      - name: package_code
+        data_type: varchar
+        description: Which meals are included.
+        data_tests: [not_null]
+      - name: nights
+        data_type: integer
+        description: Number of nights.
+        data_tests: [not_null]
+      - name: rooms
+        data_type: integer
+        description: Number of rooms.
+        data_tests: [not_null]
+      - name: room_nights
+        data_type: integer
+        description: Rooms times nights.
+        data_tests: [not_null]
+      - name: days_ahead
+        data_type: integer
+        description: Days between booking and arriving.
+        data_tests: [not_null]
+      - name: room_amount
+        data_type: decimal(12,2)
+        description: The price without the package's meals.
+        data_tests: [not_null]
+      - name: package_food_amount
+        data_type: decimal(12,2)
+        description: The price of the package's meals.
+        data_tests: [not_null]
+      - name: total_amount
+        data_type: decimal(12,2)
+        description: The whole price.
+        data_tests: [not_null]
+      - name: paid_amount
+        data_type: decimal(12,2)
+        description: Payments that went through.
+        data_tests: [not_null]
+      - name: refunded_amount
+        data_type: decimal(12,2)
+        description: Refunds that went through.
+        data_tests: [not_null]
+      - name: cancellation_fee
+        data_type: decimal(12,2)
+        description: What was charged for cancelling, if anything.
+      - name: booked_at
+        data_type: timestamp with time zone
+        description: When it was booked.
+        data_tests: [not_null]
+      - name: cancelled_at
+        data_type: timestamp with time zone
+        description: When it was cancelled, if it was.
+      - name: updated_at
+        data_type: timestamp with time zone
+        description: When the booking last changed.
+        data_tests: [not_null]
+      - name: loaded_at
+        data_type: timestamp with time zone
+        description: When its newest change was loaded.
+        data_tests: [not_null]
+
+  - name: fct_room_nights
+    description: Nights that guests really stayed. One row per occupied room per night.
+    config:
+      contract: {enforced: true}
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [stay_no, business_date]
+    columns:
+      - name: stay_no
+        data_type: integer
+        description: The front desk's stay number.
+        data_tests: [not_null]
+      - name: business_date
+        data_type: date
+        description: The night.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+              config:
+                severity: warn
+      - name: hotel_code
+        data_type: varchar
+        description: The hotel.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hotels')
+                field: hotel_code
+              config:
+                severity: warn
+      - name: guest_key
+        data_type: varchar
+        description: The guest, as they were at the time.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_guests')
+                field: guest_key
+              config:
+                severity: warn
+      - name: booking_id
+        data_type: varchar
+        description: The online booking. Empty for walk-ins.
+      - name: room_no
+        data_type: varchar
+        description: The room.
+        data_tests: [not_null]
+      - name: room_type
+        data_type: varchar
+        description: The type of room.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_room_types')
+                field: room_type
+              config:
+                severity: warn
+      - name: package_code
+        data_type: varchar
+        description: Which meals are included.
+      - name: adults
+        data_type: integer
+        description: Number of adults.
+        data_tests: [not_null]
+      - name: children
+        data_type: integer
+        description: Number of children.
+        data_tests: [not_null]
+      - name: room_amount
+        data_type: decimal(12,2)
+        description: The night's price without meals.
+        data_tests: [not_null]
+      - name: package_food_amount
+        data_type: decimal(12,2)
+        description: The price of the package's meals.
+        data_tests: [not_null]
+      - name: total_amount
+        data_type: decimal(12,2)
+        description: The whole price for the night.
+        data_tests: [not_null]
+
+  - name: fct_epos_checks
+    description: Restaurant and bar bills. One row per bill. Use this to count covers.
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: check_ref
+        data_type: varchar
+        description: The bill.
+        data_tests: [not_null, unique]
+      - name: hotel_code
+        data_type: varchar
+        description: The hotel.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hotels')
+                field: hotel_code
+              config:
+                severity: warn
+      - name: outlet_code
+        data_type: varchar
+        description: The restaurant or bar.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_outlets')
+                field: outlet_code
+              config:
+                severity: warn
+      - name: trading_day
+        data_type: date
+        description: The day the sale counts towards.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+              config:
+                severity: warn
+      - name: guest_key
+        data_type: varchar
+        description: The guest, if we know who it was.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_guests')
+                field: guest_key
+              config:
+                severity: warn
+      - name: stay_no
+        data_type: integer
+        description: The stay it was charged to, if it was.
+      - name: payment_method
+        data_type: varchar
+        description: How it was paid.
+        data_tests: [not_null]
+      - name: covers
+        data_type: integer
+        description: How many people.
+        data_tests: [not_null]
+      - name: amount
+        data_type: decimal(12,2)
+        description: The total in pounds, without the tip.
+        data_tests: [not_null]
+      - name: tip_amount
+        data_type: decimal(12,2)
+        description: The tip in pounds. Empty before 22 December 2026.
+      - name: opened_at
+        data_type: timestamp with time zone
+        description: When the bill was started.
+        data_tests: [not_null]
+      - name: closed_at
+        data_type: timestamp with time zone
+        description: When it was paid.
+        data_tests: [not_null]
+
+  - name: fct_epos_check_lines
+    description: What was sold in restaurants and bars. One row per line on a bill.
+    config:
+      contract: {enforced: true}
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [check_ref, line_no]
+    columns:
+      - name: check_ref
+        data_type: varchar
+        description: The bill.
+        data_tests: [not_null]
+      - name: line_no
+        data_type: integer
+        description: The line's place on the bill.
+        data_tests: [not_null]
+      - name: hotel_code
+        data_type: varchar
+        description: The hotel.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hotels')
+                field: hotel_code
+              config:
+                severity: warn
+      - name: outlet_code
+        data_type: varchar
+        description: The restaurant or bar.
+        data_tests: [not_null]
+      - name: trading_day
+        data_type: date
+        description: The day the sale counts towards.
+        data_tests: [not_null]
+      - name: item_code
+        data_type: varchar
+        description: What was sold.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_menu_items')
+                field: item_code
+              config:
+                severity: warn
+      - name: quantity
+        data_type: integer
+        description: How many. Negative if an item was taken off the bill.
+        data_tests: [not_null]
+      - name: is_taken_off
+        data_type: boolean
+        description: Whether this line takes an item off the bill.
+        data_tests: [not_null]
+      - name: amount
+        data_type: decimal(12,2)
+        description: The amount in pounds.
+        data_tests: [not_null]
+      - name: payment_method
+        data_type: varchar
+        description: How the bill was paid.
+        data_tests: [not_null]
+      - name: loaded_at
+        data_type: timestamp with time zone
+        description: When the row was loaded.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: a_guest_who_moved_has_two_versions
+    description: >
+      Guest 1 moved to Wales. Their other change was only a phone number. Guest 2 has two
+      profiles that agree. Guest 3 has never stayed.
+    model: dim_guests
+    given:
+      - input: ref('int_guests__golden')
+        rows:
+          - {guest_id: one}
+          - {guest_id: two}
+          - {guest_id: three}
+      - input: ref('int_guests__matched')
+        rows:
+          - {guest_id: one, source_system: pms, source_id: '1'}
+          - {guest_id: two, source_system: pms, source_id: '2'}
+          - {guest_id: two, source_system: pms, source_id: '3'}
+          - {guest_id: three, source_system: booking, source_id: x}
+      - input: ref('snp_pms__guests')
+        rows:
+          - {guest_no: 1, region: Scotland, dbt_valid_from: '2025-01-01 09:00:00+00'}
+          - {guest_no: 1, region: Scotland, dbt_valid_from: '2025-03-01 09:00:00+00'}
+          - {guest_no: 1, region: Wales, dbt_valid_from: '2026-06-01 09:00:00+00'}
+          - {guest_no: 2, region: London, dbt_valid_from: '2025-01-01 09:00:00+00'}
+          - {guest_no: 3, region: London, dbt_valid_from: '2025-08-01 09:00:00+00'}
+    expect:
+      rows:
+        - {guest_id: one, home_region: Scotland, valid_from: '1900-01-01 00:00:00+00', valid_to: '2026-06-01 09:00:00+00', is_current: false}
+        - {guest_id: one, home_region: Wales, valid_from: '2026-06-01 09:00:00+00', valid_to: null, is_current: true}
+        - {guest_id: two, home_region: London, valid_from: '1900-01-01 00:00:00+00', valid_to: null, is_current: true}
+        - {guest_id: three, home_region: Unknown, valid_from: '1900-01-01 00:00:00+00', valid_to: null, is_current: true}
+
+  - name: a_booking_keeps_the_guest_as_they_were
+    description: One booking before the guest moved, one at that very moment, and one after.
+    model: fct_bookings
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('int_bookings__enriched')
+        rows:
+          - {booking_id: before, account_id: a, booked_at: '2026-05-31 09:00:00+00', arrival_date: 2026-07-01}
+          - {booking_id: exactly, account_id: a, booked_at: '2026-06-01 09:00:00+00', arrival_date: 2026-07-01}
+          - {booking_id: after, account_id: a, booked_at: '2026-06-30 23:30:00+00', arrival_date: 2026-07-03}
+      - input: ref('int_guests__matched')
+        rows:
+          - {guest_id: one, source_system: booking, source_id: a}
+          - {guest_id: two, source_system: pms, source_id: a}
+      - input: ref('dim_guests')
+        rows:
+          - {guest_key: old, guest_id: one, valid_from: '1900-01-01 00:00:00+00', valid_to: '2026-06-01 09:00:00+00'}
+          - {guest_key: new, guest_id: one, valid_from: '2026-06-01 09:00:00+00', valid_to: null}
+          - {guest_key: other, guest_id: two, valid_from: '1900-01-01 00:00:00+00', valid_to: null}
+    expect:
+      rows:
+        - {booking_id: before, guest_key: old, booked_on: 2026-05-31, days_ahead: 31}
+        - {booking_id: exactly, guest_key: new, booked_on: 2026-06-01, days_ahead: 30}
+        # 23:30 UTC is already 1 July in the UK.
+        - {booking_id: after, guest_key: new, booked_on: 2026-07-01, days_ahead: 2}

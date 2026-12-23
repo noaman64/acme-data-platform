@@ -15,6 +15,7 @@ flags:
 
 models:
   acme:
+    +group: data_platform
     +meta:
       owner: data-platform
     # Views hold no data: they run the query each time, so they are always up to date.
@@ -26,6 +27,7 @@ models:
     intermediate:
       +materialized: view
       +schema: intermediate
+      +access: private
       stays:
         +materialized: table
       food_and_drink:
@@ -38,9 +40,14 @@ models:
     marts:
       +materialized: table
       +schema: marts
+      +access: public
 
 seeds:
   acme:
     +schema: seeds
     +meta:
       owner: data-platform
+
+data_tests:
+  acme:
+    +group: data_platform

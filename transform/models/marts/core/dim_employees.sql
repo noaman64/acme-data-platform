@@ -1,8 +1,8 @@
 select
     employee_id,
     hotel_code,
-    first_name,
-    last_name,
+    {{ hide_personal('first_name') }} as first_name,
+    {{ hide_personal('last_name') }} as last_name,
     department,
     started_on,
     left_on,
