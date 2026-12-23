@@ -1,6 +1,7 @@
 """Alerts when a pipeline step fails or a run takes too long. Airflow calls these."""
 
 import logging
+import os
 from collections.abc import Sequence
 from typing import Any
 
@@ -14,7 +15,10 @@ OWNER = "data-platform"
 ERROR = "error"
 WARNING = "warning"
 
-RUNBOOKS = "https://github.com/noaman64/acme-data-platform/blob/main/docs/runbooks"
+# The Airflow image knows which repository it was built from. Without that, alerts name the
+# runbook's place in the repository instead of linking to it.
+_REPOSITORY = os.environ.get("REPOSITORY_URL", "")
+RUNBOOKS = f"{_REPOSITORY}/blob/main/docs/runbooks" if _REPOSITORY else "docs/runbooks"
 
 
 def task_failed(context: Any) -> None:

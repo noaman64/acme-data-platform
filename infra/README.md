@@ -16,9 +16,13 @@ Sign in with `aws login`, then preview the foundation. This changes nothing:
 ```bash
 cd infra/bootstrap
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+export TF_VAR_github_subject=$(gh api "repos/$(../../scripts/repository.sh)" \
+  --jq '"repo:\(.owner.login)@\(.owner.id)/\(.name)@\(.id)"')
 terraform init -backend-config="bucket=acme-dp-tfstate-$ACCOUNT-eu-west-2"
 terraform plan
 ```
+
+`TF_VAR_github_subject` names the only repository that may release to AWS. A copy of this project gets its own.
 
 Terraform's state (its record of what it has created) is kept in that bucket.
 

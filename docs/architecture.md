@@ -1,7 +1,5 @@
 # Architecture
 
-This is the design being built. Most of it does not exist yet.
-
 The platform collects data for a made-up UK hotel group, stores it unchanged, and turns it into tested tables for reporting.
 
 ```mermaid
