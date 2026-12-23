@@ -70,7 +70,7 @@ def extract_changes(
             times = [datetime.fromisoformat(record["committed_at"]) for record in records]
             # Named after its first change, so reading from the same place again replaces it.
             part = LogSlice(times[0], max(times), records[0]["offset"])
-            writer.write(SOURCE, table, part, run_id, records)
+            writer.write(SOURCE, table, part, run_id, records, inside="after")
             manifests.append(manifest_key(SOURCE, table, part))
         places[table] = stop
         log.info("changes read", extra={"entity": table, "run_id": run_id, "rows": stop - start})

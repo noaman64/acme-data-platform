@@ -4,6 +4,7 @@ import hashlib
 import logging
 import re
 import tempfile
+import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -30,6 +31,30 @@ _DETAILS = {
     "_loaded_at": "TIMESTAMPTZ",
 }
 
+# One row for each time a batch was loaded, or failed to load. It answers "what loaded
+# yesterday, how many rows, and how long did it take?" Rows from before a column was added
+# have nothing in it.
+_RUNS = {
+    "source": "VARCHAR",
+    "entity": "VARCHAR",
+    "batch_id": "VARCHAR",
+    "run_id": "VARCHAR",
+    "window_start": "TIMESTAMPTZ",
+    "window_end": "TIMESTAMPTZ",
+    "status": "VARCHAR",
+    "rows_extracted": "BIGINT",
+    "rows_loaded": "BIGINT",
+    "bytes": "BIGINT",
+    "code_version": "VARCHAR",
+    "extracted_at": "TIMESTAMPTZ",
+    "recorded_at": "TIMESTAMPTZ",
+    "label": "VARCHAR",
+    "rows_rejected": "BIGINT",
+    "extract_seconds": "DOUBLE",
+    "load_seconds": "DOUBLE",
+    "columns": "VARCHAR[]",
+}
+
 _SAFE_NAME = re.compile(r"[a-z][a-z0-9_]*")
 
 
@@ -45,24 +70,17 @@ class DuckDBLoader:
         self._database = _safe(database)
         self._s3 = s3
         self._bucket = bucket
+        # Columns that a source has never sent before, by table. See _note_new_columns.
+        self.new_columns: dict[str, list[str]] = {}
         self._db.execute(f"CREATE SCHEMA IF NOT EXISTS {self._database}.ops")
-        self._db.execute(
-            f"""CREATE TABLE IF NOT EXISTS {self._database}.ops.ingestion_runs (
-                source VARCHAR NOT NULL,
-                entity VARCHAR NOT NULL,
-                batch_id VARCHAR NOT NULL,
-                run_id VARCHAR NOT NULL,
-                window_start TIMESTAMPTZ NOT NULL,
-                window_end TIMESTAMPTZ NOT NULL,
-                status VARCHAR NOT NULL,
-                rows_extracted BIGINT NOT NULL,
-                rows_loaded BIGINT NOT NULL,
-                bytes BIGINT NOT NULL,
-                code_version VARCHAR NOT NULL,
-                extracted_at TIMESTAMPTZ NOT NULL,
-                recorded_at TIMESTAMPTZ NOT NULL
-            )"""
-        )
+        self._runs = f"{self._database}.ops.ingestion_runs"
+        columns = ", ".join(f"{name} {kind}" for name, kind in _RUNS.items())
+        self._db.execute(f"CREATE TABLE IF NOT EXISTS {self._runs} ({columns})")
+        existing = {row[0] for row in self._db.execute(f"DESCRIBE {self._runs}").fetchall()}
+        for name in [name for name in _RUNS if name not in existing]:
+            self._db.execute(
+                f"ALTER TABLE {self._runs} ADD COLUMN IF NOT EXISTS {name} {_RUNS[name]}"
+            )
 
     def ensure_raw_table(self, source: str, entity: str) -> None:
         self._db.execute(f"CREATE SCHEMA IF NOT EXISTS {self._database}.{_safe(source)}")
@@ -84,10 +102,11 @@ class DuckDBLoader:
         # A Parquet file says what its columns are, so those tables are made from the file.
         if not any(file.key.endswith(".parquet") for file in manifest.files):
             self.ensure_raw_table(manifest.source, manifest.entity)
+        started = time.monotonic()
         try:
-            rows = self._replace_batch(manifest)
+            rows = self._replace_batch(manifest, started)
         except Exception:
-            self.record_run(manifest, "failed", 0)
+            self._record_runs("failed", [(manifest, 0)], time.monotonic() - started)
             raise
         log.info(
             "batch loaded",
@@ -114,16 +133,18 @@ class DuckDBLoader:
         batches = list(latest.values())
         ((source, entity),) = {(m.source, m.entity) for m in batches}
         self.ensure_raw_table(source, entity)
+        started = time.monotonic()
         try:
-            self._replace_batches(self._table(source, entity), batches)
+            self._replace_batches(self._table(source, entity), batches, started)
         except Exception:
-            self._record_runs("failed", [(manifest, 0) for manifest in batches])
+            failed = [(manifest, 0) for manifest in batches]
+            self._record_runs("failed", failed, time.monotonic() - started)
             raise
         rows = sum(manifest.rows for manifest in batches)
         log.info("batches loaded", extra={"source": source, "batches": len(batches), "rows": rows})
         return rows
 
-    def _replace_batches(self, table: str, batches: list[Manifest]) -> None:
+    def _replace_batches(self, table: str, batches: list[Manifest], started: float) -> None:
         ids = [manifest.batch_id for manifest in batches]
         with tempfile.TemporaryDirectory() as folder:
             files = [
@@ -167,7 +188,9 @@ class DuckDBLoader:
                         raise ValueError(
                             f"Loaded {rows} rows but expected {manifest.rows}: {manifest.batch_id}"
                         )
-                self._record_runs("loaded", [(manifest, manifest.rows) for manifest in batches])
+                self._note_new_columns(batches)
+                done = [(manifest, manifest.rows) for manifest in batches]
+                self._record_runs("loaded", done, time.monotonic() - started)
                 self._db.execute("COMMIT")
             except Exception:
                 self._db.execute("ROLLBACK")
@@ -225,33 +248,53 @@ class DuckDBLoader:
         ).fetchone()
         return int(found[0]) if found else 0
 
-    def record_run(self, manifest: Manifest, status: str, rows: int) -> None:
-        self._record_runs(status, [(manifest, rows)])
-
-    def _record_runs(self, status: str, runs: list[tuple[Manifest, int]]) -> None:
+    def _record_runs(self, status: str, runs: list[tuple[Manifest, int]], seconds: float) -> None:
         """One command for them all, because each one is a trip to the warehouse and back."""
         now = datetime.now(UTC)
         values: list[object] = []
         for manifest, rows in runs:
-            values += [
-                manifest.source,
-                manifest.entity,
-                manifest.batch_id,
-                manifest.run_id,
-                manifest.window_start,
-                manifest.window_end,
-                status,
-                manifest.rows,
-                rows,
-                sum(file.bytes for file in manifest.files),
-                manifest.code_version,
-                manifest.extracted_at,
-                now,
-            ]
-        marks = ", ".join(["(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"] * len(runs))
-        self._db.execute(f"INSERT INTO {self._database}.ops.ingestion_runs VALUES {marks}", values)
+            row = {
+                "source": manifest.source,
+                "entity": manifest.entity,
+                "batch_id": manifest.batch_id,
+                "run_id": manifest.run_id,
+                "window_start": manifest.window_start,
+                "window_end": manifest.window_end,
+                "status": status,
+                "rows_extracted": manifest.rows + manifest.rows_rejected,
+                "rows_loaded": rows,
+                "bytes": sum(file.bytes for file in manifest.files),
+                "code_version": manifest.code_version,
+                "extracted_at": manifest.extracted_at,
+                "recorded_at": now,
+                "label": manifest.label,
+                "rows_rejected": manifest.rows_rejected,
+                "extract_seconds": manifest.extract_seconds,
+                # Batches loaded together share the time equally, so adding them up is right.
+                "load_seconds": round(seconds / len(runs), 3),
+                "columns": manifest.columns,
+            }
+            values += row.values()
+        # Named, because columns added later are in a different order in older tables.
+        names = ", ".join(row)
+        marks = ", ".join([f"({', '.join('?' * len(row))})"] * len(runs))
+        self._db.execute(f"INSERT INTO {self._runs} ({names}) VALUES {marks}", values)
 
-    def _replace_batch(self, manifest: Manifest) -> int:
+    def _note_new_columns(self, batches: list[Manifest]) -> None:
+        """Compare with every earlier batch. The first batch of a source is never news."""
+        source, entity = batches[0].source, batches[0].entity
+        found = self._db.execute(
+            f"""SELECT DISTINCT unnest(columns) FROM {self._runs}
+                WHERE source = ? AND entity = ? AND status = 'loaded'""",
+            [source, entity],
+        ).fetchall()
+        seen = {row[0] for row in found}
+        sent = {name for manifest in batches for name in manifest.columns}
+        if seen and (new := sorted(sent - seen)):
+            log.warning("new columns", extra={"source": source, "entity": entity, "columns": new})
+            self.new_columns.setdefault(f"{source}.{entity}", []).extend(new)
+
+    def _replace_batch(self, manifest: Manifest, started: float) -> int:
         table = self._table(manifest.source, manifest.entity)
         with tempfile.TemporaryDirectory() as folder:
             # Fetch everything first, so the transaction below stays short.
@@ -266,7 +309,8 @@ class DuckDBLoader:
             try:
                 self._db.execute(f"DELETE FROM {table} WHERE _batch_id = ?", [manifest.batch_id])
                 rows = sum(self._insert(table, manifest, entry, path) for entry, path in files)
-                self.record_run(manifest, "loaded", rows)
+                self._note_new_columns([manifest])
+                self._record_runs("loaded", [(manifest, rows)], time.monotonic() - started)
                 self._db.execute("COMMIT")
             except Exception:
                 self._db.execute("ROLLBACK")

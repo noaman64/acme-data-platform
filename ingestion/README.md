@@ -27,6 +27,10 @@ Python package that collects data from each source, saves it unchanged to S3 and
 | A few bad rows | They go to `quarantine/` with the reasons, and the rest are saved |
 | A file that is cut off, empty, or over 10% bad | Nothing is saved, and an alert is sent |
 
+`raw_<env>.ops.ingestion_runs` has a row for every batch that was loaded or failed to load: rows collected, rejected and loaded, bytes, how long each part took, the code's git commit, and which columns arrived. The first time a source sends a column we have never seen, an alert is sent and loading carries on.
+
+To add a source, follow [the runbook](../docs/runbooks/new-source.md).
+
 ## How to run
 
 Collect exchange rates for one day into the environment named in `.env`. `END` is not included:

@@ -1,6 +1,7 @@
 """Alerts when a pipeline step fails or a run takes too long. Airflow calls these."""
 
 import logging
+from collections.abc import Sequence
 from typing import Any
 
 log = logging.getLogger(__name__)
@@ -27,6 +28,15 @@ def run_late(context: Any) -> None:
             "Should have finished by": str(context["deadline"]["deadline_time"]),
         },
     )
+
+
+def new_columns(table: str, columns: Sequence[str]) -> None:
+    """Called the first time a source sends a column we have never seen.
+
+    Loading carries on, because raw tables keep everything. Someone must decide whether the
+    dbt models should use it.
+    """
+    send(f"New column in {table}", {"Table": table, "Columns": ", ".join(columns)})
 
 
 def send(title: str, details: dict[str, str]) -> None:

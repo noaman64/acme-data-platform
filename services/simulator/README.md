@@ -7,7 +7,7 @@ Acts out the hotels' daily life and writes it to each source system, in that sys
 1. `world.py` works out each booking's whole story from a fixed random seed: when it was made, whether it was changed or cancelled, the room, the meals and the bill.
 2. The stories are split into events and put in time order.
 3. `booking_platform.py` and `front_desk.py` turn each event into that system's own records.
-4. `tills.py` writes each hotel's sales file, and `uploads.py` sends it to AWS at 4am.
+4. `tills.py` writes each hotel's sales file, and `uploads.py` sends it to AWS at 4am. From 22 December 2026 the files have a new column for tips, and a few lines without the number of covers, to test how the pipelines cope.
 5. `loyalty.py` and `companies.py` fill in the outside companies: the loyalty app, purchasing and staff rotas. They have their own random numbers, so they never change the hotels' history.
 6. `answers.py` saves which records are really the same person, to mark the guest matching later.
 

@@ -55,6 +55,11 @@ NEGATIVE_QUANTITY = 0.002
 TILL_BILLS = {"restaurant": 32, "bar": 38}  # a day, besides those charged to rooms
 TILL_FILE_LATE = 0.01
 TILL_FILE_SENT_TWICE = 0.02
+# From this trading day the tills have new software, which nobody told us about. It adds a
+# column for tips, and sometimes loses the number of covers.
+NEW_TILLS_FROM = date(2026, 12, 22)
+TIPS = 0.45
+LOSES_COVERS = 0.002
 
 # The outside companies. These don't change anything in the hotels' own systems either.
 ORDER_CANCELLED = 0.02
