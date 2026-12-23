@@ -32,6 +32,8 @@ models:
         +materialized: table
       people:
         +materialized: table
+      guests:
+        +materialized: table
     # Tables are saved, so reports that read them are quick.
     marts:
       +materialized: table
