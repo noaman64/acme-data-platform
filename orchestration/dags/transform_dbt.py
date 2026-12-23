@@ -42,6 +42,8 @@ dbt_options: dict[str, Any] = {
     schedule=[Asset("raw.frankfurter.rates")],
     catchup=False,
     max_active_runs=1,
+    # Each step starts its own copy of dbt, which needs about 200 MB of memory.
+    max_active_tasks=4,
     # The rates are due by 06:00 UTC, so the tables are ready by 07:00.
     deadline=DeadlineAlert(
         reference=DeadlineReference.DAGRUN_QUEUED_AT,
