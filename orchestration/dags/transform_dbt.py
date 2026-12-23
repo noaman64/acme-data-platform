@@ -38,9 +38,11 @@ dbt_options: dict[str, Any] = {
 
 
 @dag(
-    # Runs once both have new data, not at a set time. The till files are the last daily data
-    # to arrive, at 06:15 UTC, and without them yesterday's sales would be missing.
-    schedule=[Asset("raw.frankfurter.rates"), Asset("raw.epos")],
+    # Runs when ingest_epos has loaded the till files, not at a set time. They are the last
+    # daily data to arrive, at 06:15 UTC. Waiting for the exchange rates as well would go
+    # wrong: Airflow remembers an update until it is used, so after one extra load of till
+    # files, every run would start at midnight with the day before's files.
+    schedule=[Asset("raw.epos")],
     catchup=False,
     max_active_runs=1,
     # Each step starts its own copy of dbt, which needs about 200 MB of memory.
