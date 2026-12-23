@@ -30,9 +30,8 @@ variable "region" {
 }
 
 variable "github_subject" {
-  description = "How GitHub identifies this repository to AWS. The numbers are permanent IDs, so a new repository with the same name would not match."
+  description = "How GitHub identifies this repository to AWS. The numbers are permanent IDs, so a new repository with the same name would not match. infra/README.md shows how to find them."
   type        = string
-  default     = "repo:noaman64@217619015/acme-data-platform@1502617451"
 }
 
 data "aws_caller_identity" "current" {}

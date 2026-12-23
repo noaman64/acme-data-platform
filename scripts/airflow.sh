@@ -30,7 +30,10 @@ ARTIFACTS_BUCKET=$(setting config/artifacts_bucket)
 export ARTIFACTS_BUCKET
 if [ "$action" = deploy ]; then
   version="${VERSION:-$(setting config/image_tag)}"
-  export AIRFLOW_IMAGE="ghcr.io/noaman64/acme-airflow:$version"
+  repository=$(../scripts/repository.sh)
+  owner=${repository%%/*}
+  # Image names can't hold capital letters.
+  export AIRFLOW_IMAGE="ghcr.io/${owner,,}/acme-airflow:$version"
   docker pull --quiet "$AIRFLOW_IMAGE"
 fi
 AIRFLOW_FERNET_KEY=$(secret fernet_key)

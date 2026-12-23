@@ -122,7 +122,9 @@ snowflake-migrate:
 
 # Build the Airflow image, which every environment uses.
 airflow-image:
-	docker build -f orchestration/Dockerfile --build-arg CODE_VERSION=$$(git describe --always --dirty) -t acme-airflow:local .
+	docker build -f orchestration/Dockerfile --build-arg CODE_VERSION=$$(git describe --always --dirty) \
+		--build-arg REPOSITORY_URL=https://github.com/$$(./scripts/repository.sh) \
+		-t acme-airflow:local .
 
 # Test the pipeline files inside the image, as they will really run.
 test-dags:

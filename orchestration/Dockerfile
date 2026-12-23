@@ -34,3 +34,6 @@ RUN airflow db migrate && python -m pytest -p no:cacheprovider /opt/airflow/test
 FROM base AS final
 ARG CODE_VERSION=unknown
 ENV CODE_VERSION=${CODE_VERSION}
+# Alerts use this to link to the runbooks.
+ARG REPOSITORY_URL=
+ENV REPOSITORY_URL=${REPOSITORY_URL}
