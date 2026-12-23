@@ -18,7 +18,7 @@ from acme_reference import Hotel, Outlet, Reference
 from acme_simulator import settings
 from acme_simulator.world import DAY, UK, Charged, Event, MovedRoom, Stay, moment
 
-COLUMNS = (
+COLUMNS: tuple[str, ...] = (
     "outlet",
     "trading_day",
     "check_no",
@@ -117,14 +117,21 @@ class Tills:
         return files
 
     def _write(self, rng: Random, hotel: Hotel, day: date) -> bytes:
-        text = io.StringIO()
-        writer = csv.DictWriter(text, COLUMNS, lineterminator="\r\n")
-        writer.writeheader()
+        rows: list[dict[str, Any]] = []
         for outlet in hotel.outlets:
             for number in range(1, 1 + self._how_many(rng, outlet, day)):
-                writer.writerows(self._other_bill(rng, outlet, day, number))
+                rows += self._other_bill(rng, outlet, day, number)
         for when, room_no, bill in self._charged[hotel.code, day]:
-            writer.writerows(self._room_bill(rng, day, when, room_no, bill))
+            rows += self._room_bill(rng, day, when, room_no, bill)
+        columns = COLUMNS
+        if day >= settings.NEW_TILLS_FROM:
+            columns = (*COLUMNS, "tip_pence")
+            # Its own random numbers, so that nothing else in the file changes.
+            use_new_software(Random(f"{settings.SEED}/new-tills/{hotel.code}/{day}"), rows)
+        text = io.StringIO()
+        writer = csv.DictWriter(text, columns, lineterminator="\r\n")
+        writer.writeheader()
+        writer.writerows(rows)
         return text.getvalue().encode()
 
     def _how_many(self, rng: Random, outlet: Outlet, day: date) -> int:
@@ -194,6 +201,15 @@ class Tills:
             room_no=room_no,
             loyalty_no=member if member and rng.random() < 0.5 else "",
         )
+
+
+def use_new_software(rng: Random, rows: list[dict[str, Any]]) -> None:
+    """Add tips, on a bill's first line only. Break a few lines of bills not charged to rooms."""
+    for row in rows:
+        tipped = row["line_no"] == 1 and row["payment"] == "card" and rng.random() < settings.TIPS
+        row["tip_pence"] = rng.choice((200, 300, 500, 1000)) if tipped else 0
+        if row["payment"] != "room" and rng.random() < settings.LOSES_COVERS:
+            row["covers"] = ""
 
 
 def write_lines(lines: list[tuple[str, str, int, int]], **bill: Any) -> Iterator[dict[str, Any]]:

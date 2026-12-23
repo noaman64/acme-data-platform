@@ -31,6 +31,11 @@ class Manifest(BaseModel):
     extracted_at: datetime
     code_version: str
     files: list[FileEntry]
+    # Older manifests don't have these.
+    label: str = ""
+    rows_rejected: int = 0
+    extract_seconds: float | None = None
+    columns: list[str] = []
 
     @property
     def rows(self) -> int:

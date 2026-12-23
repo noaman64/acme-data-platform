@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import re
+import time
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -27,6 +28,9 @@ class RawWriter:
         self._s3 = s3
         self._bucket = bucket
         self._code_version = code_version
+        self._rejected: dict[tuple[str, str, str], int] = {}
+        # Each batch's time is counted from the end of the one before it.
+        self._last_finished = time.monotonic()
 
     def write(
         self,
@@ -35,10 +39,16 @@ class RawWriter:
         window: Batch,
         run_id: str,
         records: Iterable[Mapping[str, Any]],
+        *,
+        inside: str | None = None,
     ) -> Manifest:
+        """Save records as lines of JSON. If the source wraps each one, inside says in what."""
+        records = list(records)
         folder = _folder("raw", source, entity, window)
         files = self._put_lines(f"{folder}/run={_safe(run_id)}/part-00000.jsonl.gz", records)
-        return self._finish(source, entity, window, run_id, files)
+        rows = [record[inside] or {} for record in records] if inside else records
+        columns = sorted({name for row in rows for name in row})
+        return self._finish(source, entity, window, run_id, files, columns)
 
     def write_table(
         self, source: str, entity: str, window: Batch, run_id: str, table: "pa.Table"
@@ -55,7 +65,8 @@ class RawWriter:
         folder = _folder("raw", source, entity, window)
         key = f"{folder}/run={_safe(run_id)}/part-00000.parquet"
         file = self._put_file(key, buffer.getvalue(), table.num_rows)
-        return self._finish(source, entity, window, run_id, [file])
+        columns = sorted(table.column_names)
+        return self._finish(source, entity, window, run_id, [file], columns)
 
     def _finish(
         self,
@@ -64,7 +75,10 @@ class RawWriter:
         window: Batch,
         run_id: str,
         files: list[FileEntry],
+        columns: list[str],
     ) -> Manifest:
+        now = time.monotonic()
+        seconds, self._last_finished = now - self._last_finished, now
         manifest = Manifest(
             source=source,
             entity=entity,
@@ -75,6 +89,10 @@ class RawWriter:
             extracted_at=datetime.now(UTC),
             code_version=self._code_version,
             files=files,
+            label=window.label,
+            rows_rejected=self._rejected.pop((source, entity, window.label), 0),
+            extract_seconds=round(seconds, 3),
+            columns=columns,
         )
         # Last on purpose: if anything above fails, the batch is never loaded.
         self._s3.put_object(
@@ -105,10 +123,14 @@ class RawWriter:
         run_id: str,
         rejected: Iterable[Mapping[str, Any]],
     ) -> None:
-        """Keep rejected records, with the reasons, in quarantine/. They are never loaded."""
+        """Keep rejected records, with the reasons, in quarantine/. They are never loaded.
+
+        Call this before write, so that the manifest can say how many there were.
+        """
         folder = _folder("quarantine", source, entity, window)
         key = f"{folder}/run={_safe(run_id)}/part-00000.jsonl.gz"
         for file in self._put_lines(key, rejected):
+            self._rejected[source, entity, window.label] = file.rows
             log.warning("records rejected", extra={"key": file.key, "rows": file.rows})
 
     def _put_lines(self, key: str, records: Iterable[Mapping[str, Any]]) -> list[FileEntry]:
