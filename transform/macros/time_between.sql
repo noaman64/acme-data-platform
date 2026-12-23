@@ -7,3 +7,7 @@
 {% macro duckdb__time_between(unit, first, last) -%}
     date_diff('{{ unit }}', {{ first }}, {{ last }})
 {%- endmacro %}
+
+{% macro snowflake__time_between(unit, first, last) -%}
+    datediff('{{ unit }}', {{ first }}, {{ last }})
+{%- endmacro %}

@@ -22,6 +22,7 @@ from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifes
 from acme_ingestion.core.settings import Settings
 from acme_ingestion.core.web_client import WebClient
 from acme_ingestion.core.windows import Window
+from acme_ingestion.loaders import Loader
 from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
 from acme_ingestion.sources import booking_cdc, companies, epos, frankfurter, open_meteo, pms
 
@@ -230,7 +231,7 @@ def load_together(manifests: Sequence[str], motherduck_token: str) -> int:
     return rows
 
 
-def report_new_columns(loader: DuckDBLoader) -> None:
+def report_new_columns(loader: Loader) -> None:
     for table, columns in loader.new_columns.items():
         alerts.new_columns(table, columns)
 

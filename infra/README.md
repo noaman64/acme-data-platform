@@ -5,6 +5,7 @@ Terraform code that creates the AWS resources for the dev, uat and prod environm
 - `bootstrap/`: the one-off foundation, applied by hand.
 - `envs/`: the dev, uat and prod environments. They are built the same way and differ only in settings.
 - `modules/`: building blocks that the other folders share.
+- `snowflake/`: the account for the Snowflake trial, applied by hand. It has [its own instructions](snowflake/README.md).
 
 The environments include a Lambda function. Pack its code before running Terraform on them: `python3 scripts/build_lambda.py`. A change to that code also starts a release.
 

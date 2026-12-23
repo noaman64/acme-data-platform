@@ -42,7 +42,7 @@ filled as (
     select
         rate_date,
         currency,
-        last_value(published_rate ignore nulls) over (
+        {{ last_known('published_rate') }} over (
             partition by currency
             order by rate_date
             rows between unbounded preceding and current row

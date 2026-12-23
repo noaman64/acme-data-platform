@@ -56,6 +56,16 @@ To ask for a measure by name:
 make metrics METRICS=revpar,occupancy_percent BY=hotel__region
 ```
 
+## Snowflake
+
+The same project also builds on Snowflake, for the trial. Its settings are in `snowflake/profiles.yml`, and its adapter is an optional group of packages, so MotherDuck doesn't need it:
+
+```bash
+uv run --group snowflake dbt build --profiles-dir snowflake --target dev
+```
+
+SQL that differs has a `duckdb__` and a `snowflake__` version of its macro in `macros/`.
+
 ## How to test
 
 While you work, use a copy of dev's raw data on your own computer. It is free and quicker than MotherDuck, whose free plan only allows a little computing a day:
@@ -70,6 +80,7 @@ To check the project without any data:
 
 ```bash
 make dbt-check
+make dbt-check-snowflake
 ```
 
 To check the style of the SQL, and the project against dbt's own advice:

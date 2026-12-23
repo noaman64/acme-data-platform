@@ -34,6 +34,7 @@ acme-simulator = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "acme-ingestion[snowflake]",
     "boto3-stubs[s3,ssm]>=1.45.6",
     "moto[s3]>=5.2.7",
     "mypy>=2.5.0",

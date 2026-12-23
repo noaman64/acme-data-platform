@@ -2,15 +2,17 @@
 
 lines as (
 
-    select {{ json_rows('record', 'order-lines') }} as line
+    select order_lines.value as line
     from latest
+    {{ json_rows('latest.record', 'order-lines', 'order_lines') }}
 
 ),
 
 receipts as (
 
-    select {{ json_rows('line', 'receipts') }} as receipt
+    select receipts.value as receipt
     from lines
+    {{ json_rows('lines.line', 'receipts', 'receipts') }}
 
 )
 
