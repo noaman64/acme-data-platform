@@ -1,0 +1,85 @@
+# A version tag such as v0.1.0 releases that commit to uat, then to prod after an approval.
+# To go back to an earlier version, run this by hand on its tag. See docs/runbooks/rollback.md.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write # add the version's name to the image
+    steps:
+      - name: Download the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check that this may be released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "Choose a tag like v0.1.0"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || stop "This commit isn't on main"
+          # A run by hand skips uat, so it only takes versions that have reached prod before.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null \
+              || stop "$GITHUB_REF_NAME has never been released"
+          fi
+
+      - name: Find the image, and add the version's name to it
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/acme-airflow
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+          docker buildx imagetools create --tag "$IMAGE:$GITHUB_REF_NAME" "$IMAGE:$GITHUB_SHA"
+
+  uat:
+    needs: check
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      env: uat
+    secrets: inherit
+
+  prod:
+    needs: [check, uat]
+    if: >-
+      !cancelled() && needs.check.result == 'success'
+      && (needs.uat.result == 'success'
+      || (needs.uat.result == 'skipped' && github.event_name == 'workflow_dispatch'))
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      env: prod
+    secrets: inherit
+
+  # Lists the pull requests since the last version.
+  notes:
+    needs: prod
+    if: "!cancelled() && needs.prod.result == 'success' && github.event_name == 'push'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

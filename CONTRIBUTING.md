@@ -15,6 +15,7 @@ make setup
 3. Run `make lint` and `make test`.
 4. Commit. The pre-commit checks run by themselves.
 5. Open a pull request. It can be merged once the checks pass.
+6. Merging releases it to dev. To take it to uat and prod, follow [Release a version](docs/runbooks/release.md).
 
 ## Commit messages
 

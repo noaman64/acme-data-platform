@@ -9,7 +9,7 @@ Each environment has two databases: `raw_<env>` for data as it arrived, and `ana
 
 ## How to run
 
-You need the DuckDB command-line tool, and a MotherDuck token in `.env`. `ENV` can be dev, uat, prod or ci.
+You need a MotherDuck token in `.env`. `ENV` can be dev, uat, prod or ci.
 
 ```bash
 make warehouse-setup ENV=dev
