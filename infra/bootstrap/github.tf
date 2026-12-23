@@ -96,6 +96,21 @@ data "aws_iam_policy_document" "plan" {
     actions   = ["sns:GetTopicAttributes", "sns:GetSubscriptionAttributes", "sns:ListTagsForResource", "sns:ListSubscriptionsByTopic"]
     resources = ["arn:aws:sns:${var.region}:${local.account_id}:acme-dp-${each.key}-*"]
   }
+  statement {
+    sid       = "ReadFunctions"
+    actions   = ["lambda:Get*", "lambda:List*"]
+    resources = ["arn:aws:lambda:${var.region}:${local.account_id}:function:acme-dp-${each.key}-*"]
+  }
+  statement {
+    sid       = "ReadLogSettings"
+    actions   = ["logs:ListTagsForResource"]
+    resources = ["arn:aws:logs:${var.region}:${local.account_id}:log-group:/aws/lambda/acme-dp-${each.key}-*"]
+  }
+  statement {
+    sid       = "ListLogGroupNames"
+    actions   = ["logs:DescribeLogGroups"]
+    resources = ["*"]
+  }
 }
 
 resource "aws_iam_role_policy" "plan" {
@@ -123,6 +138,11 @@ data "aws_iam_policy_document" "boundary" {
     sid       = "OwnAlerts"
     actions   = ["sns:Publish"]
     resources = ["arn:aws:sns:${var.region}:${local.account_id}:acme-dp-${each.key}-*"]
+  }
+  statement {
+    sid       = "OwnFunctionLogs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["arn:aws:logs:${var.region}:${local.account_id}:log-group:/aws/lambda/acme-dp-${each.key}-*"]
   }
 }
 
@@ -172,6 +192,39 @@ data "aws_iam_policy_document" "deploy" {
     sid       = "ManageAlertTopics"
     actions   = ["sns:CreateTopic", "sns:DeleteTopic", "sns:SetTopicAttributes", "sns:Subscribe", "sns:Unsubscribe", "sns:SetSubscriptionAttributes", "sns:TagResource", "sns:UntagResource"]
     resources = ["arn:aws:sns:${var.region}:${local.account_id}:acme-dp-${each.key}-*"]
+  }
+  statement {
+    sid = "ManageFunctions"
+    actions = [
+      "lambda:AddPermission",
+      "lambda:CreateFunction",
+      "lambda:DeleteFunction",
+      "lambda:DeleteFunctionEventInvokeConfig",
+      "lambda:PutFunctionEventInvokeConfig",
+      "lambda:RemovePermission",
+      "lambda:TagResource",
+      "lambda:UntagResource",
+      "lambda:UpdateFunctionCode",
+      "lambda:UpdateFunctionConfiguration",
+      "lambda:UpdateFunctionEventInvokeConfig",
+    ]
+    resources = ["arn:aws:lambda:${var.region}:${local.account_id}:function:acme-dp-${each.key}-*"]
+  }
+  statement {
+    sid       = "ManageFunctionLogs"
+    actions   = ["logs:CreateLogGroup", "logs:DeleteLogGroup", "logs:PutRetentionPolicy", "logs:TagResource", "logs:UntagResource"]
+    resources = ["arn:aws:logs:${var.region}:${local.account_id}:log-group:/aws/lambda/acme-dp-${each.key}-*"]
+  }
+  # A function may only be given one of this environment's own roles.
+  statement {
+    sid       = "GiveRolesToFunctions"
+    actions   = ["iam:PassRole"]
+    resources = ["arn:aws:iam::${local.account_id}:role/acme-dp-${each.key}-*"]
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["lambda.amazonaws.com"]
+    }
   }
   # Changing what a role can do is allowed only if the role has the limit above.
   statement {

@@ -9,14 +9,16 @@ from acme_simulator.changes import FinalRows
 UNTIL = datetime(2025, 3, 1, 12, tzinfo=UTC)
 
 
+REAL = load_reference()
+TWO_HOTELS = Reference(hotels=REAL.hotels[1:3], suppliers=REAL.suppliers)
+
+
 @pytest.fixture(scope="session")
 def small_world() -> Iterator[pytest.MonkeyPatch]:
     """Two hotels and short booking times, so tests are quick."""
-    reference = load_reference()
-    two_hotels = Reference(hotels=reference.hotels[1:3], suppliers=reference.suppliers)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(settings, "MAX_LEAD_DAYS", 40)
-        patch.setattr(history, "load_reference", lambda: two_hotels)
+        patch.setattr(history, "load_reference", lambda: TWO_HOTELS)
         yield patch
 
 

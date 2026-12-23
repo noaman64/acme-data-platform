@@ -43,6 +43,23 @@ jobs:
       - name: Test the Airflow pipelines
         run: make test-dags
 
+  lambda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+
+      - name: Test the Lambda function
+        run: make test-lambda
+
   # Runs beside the other checks, because downloading Debezium takes a while.
   cdc:
     runs-on: ubuntu-latest

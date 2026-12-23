@@ -50,6 +50,12 @@ services:
       SOURCE_DBS_HOST: source-dbs
       SOURCE_DBS_PORT: "5432"
       SIMULATOR_PASSWORD: ${SIMULATOR_PASSWORD:?}
+      # Only used to send till files, once "make send-till-files" has switched them on.
+      AWS_CONFIG_FILE: /aws/config
+      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+    user: "${SIMULATOR_UID:-65534}"
+    volumes:
+      - ${AIRFLOW_AWS_FOLDER:-~/.aws-acme-airflow}:/aws:ro
     depends_on:
       source-dbs:
         condition: service_healthy

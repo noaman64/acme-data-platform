@@ -50,3 +50,8 @@ BROKEN_EMAIL = 0.015
 MISTYPED_NAME = 0.02
 UNKNOWN_CODE = 0.002
 NEGATIVE_QUANTITY = 0.002
+
+# The tills. These don't change anything in the other systems.
+TILL_BILLS = {"restaurant": 32, "bar": 38}  # a day, besides those charged to rooms
+TILL_FILE_LATE = 0.01
+TILL_FILE_SENT_TWICE = 0.02

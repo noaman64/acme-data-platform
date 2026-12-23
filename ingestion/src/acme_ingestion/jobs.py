@@ -3,23 +3,24 @@
 import logging
 import os
 import subprocess
-from collections.abc import Callable, Iterable, Mapping
-from datetime import UTC, datetime
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from itertools import batched
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 import boto3
 import duckdb
 import psycopg
 
-from acme_ingestion.core.manifest import Manifest
+from acme_ingestion.core.manifest import Manifest, make_run_id
 from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifest
 from acme_ingestion.core.settings import Settings
 from acme_ingestion.core.web_client import WebClient
 from acme_ingestion.core.windows import Window
 from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
-from acme_ingestion.sources import booking_cdc, frankfurter, pms
+from acme_ingestion.sources import booking_cdc, epos, frankfurter, pms
 
 log = logging.getLogger(__name__)
 
@@ -27,10 +28,6 @@ log = logging.getLogger(__name__)
 EXTRACTORS = {
     (frankfurter.SOURCE, frankfurter.ENTITY): (frankfurter.BASE_URL, frankfurter.extract_rates),
 }
-
-
-def make_run_id() -> str:
-    return f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{uuid4().hex[:8]}"
 
 
 def code_version() -> str:
@@ -114,6 +111,55 @@ def save_booking_place(places: Mapping[str, int]) -> None:
         booking_cdc.save_place(consumer, places)
     finally:
         consumer.close()
+
+
+def find_new_till_files(motherduck_token: str) -> list[str]:
+    """Where the manifest is for each till file accepted since the last load, oldest first.
+
+    Goes by when a file was accepted, not its trading day, so late files are found too.
+    """
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    bucket = read_setting(settings, "lake_bucket")
+    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
+        loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
+        newest = loader.newest_loaded(epos.SOURCE, epos.ENTITY)
+        # Files accepted at nearly the same time can finish in any order, so look back a little.
+        since = newest - timedelta(hours=1) if newest else None
+        pages = s3.get_paginator("list_objects_v2").paginate(
+            Bucket=bucket, Prefix=f"raw/{epos.SOURCE}/{epos.ENTITY}/"
+        )
+        found = sorted(
+            (item["LastModified"], item["Key"])
+            for page in pages
+            for item in page.get("Contents", [])
+            if item["Key"].endswith("/_manifest.json")
+            and (since is None or item["LastModified"] >= since)
+        )
+        manifests = read_manifests(s3, bucket, [key for _, key in found])
+        loaded = loader.loaded_runs(epos.SOURCE, epos.ENTITY)
+    return [key for key, manifest in manifests.items() if manifest.run_id not in loaded]
+
+
+def load_together(manifests: Sequence[str], motherduck_token: str) -> int:
+    """Copy many small batches into the warehouse in a few large steps, and check them.
+
+    Works through them in order, so a failure never leaves a gap that is skipped later.
+    """
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    bucket = read_setting(settings, "lake_bucket")
+    rows = 0
+    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
+        loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
+        for keys in batched(manifests, 250):
+            rows += loader.load_batches(list(read_manifests(s3, bucket, keys).values()))
+    return rows
+
+
+def read_manifests(s3: Any, bucket: str, keys: Sequence[str]) -> dict[str, Manifest]:
+    with ThreadPoolExecutor(8) as pool:
+        return dict(zip(keys, pool.map(lambda k: read_manifest(s3, bucket, k), keys), strict=True))
 
 
 def find_deleted_pms_rows(manifests: Iterable[str], motherduck_token: str) -> dict[str, int]:

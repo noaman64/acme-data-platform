@@ -101,12 +101,14 @@ version = "0.1.0"
 source = { editable = "services/simulator" }
 dependencies = [
     { name = "acme-reference" },
+    { name = "boto3" },
     { name = "psycopg", extra = ["binary"] },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "acme-reference", editable = "services/reference" },
+    { name = "boto3", specifier = ">=1.43" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
 ]
 

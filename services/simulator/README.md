@@ -7,7 +7,8 @@ Acts out the hotels' daily life and writes it to each source system, in that sys
 1. `world.py` works out each booking's whole story from a fixed random seed: when it was made, whether it was changed or cancelled, the room, the meals and the bill.
 2. The stories are split into events and put in time order.
 3. `booking_platform.py` and `front_desk.py` turn each event into that system's own records.
-4. `answers.py` saves which records are really the same person, to mark the guest matching later.
+4. `tills.py` writes each hotel's sales file, and `uploads.py` sends it to AWS at 4am.
+5. `answers.py` saves which records are really the same person, to mark the guest matching later.
 
 The same seed always gives the same world, so the simulator can stop, start again and carry on.
 
@@ -18,6 +19,7 @@ The same seed always gives the same world, so the simulator can stop, start agai
 - Missing or broken emails, misspelled names, and phone numbers written in different ways
 - Second guest records for the same person, some merged later, which really deletes a row
 - Unknown codes and negative quantities
+- Till files that arrive two days late, or twice
 - Unpaid bookings that are deleted after an hour
 
 Nobody in it is real. The email addresses end in `example.com`, `.org` or `.net`, which can't receive mail, and the postcodes have endings that are never used.
@@ -39,6 +41,18 @@ docker logs --follow acme-sources-simulator-1
 ```
 
 It starts again whenever Docker does, and catches up on anything it missed. `make simulator-down` stops it.
+
+### Till files
+
+Nothing is sent to AWS until you switch an environment on. This sends every file so far, then the simulator sends each new one:
+
+```bash
+make send-till-files ENV=dev
+```
+
+It needs a profile called `acme-<env>-tills` in `~/.aws-acme-airflow/config`. That login can only add files to the inbox.
+
+### Catching up
 
 When it catches up, `created_at` says when something happened, but `updated_at` is the real time it was saved. Pipelines search by `updated_at`, so they don't miss late rows.
 

@@ -91,3 +91,9 @@ def test_booking_place_is_saved_last(dags: DagBag) -> None:
     assert "validate" in dag.get_task("save_place").upstream_task_ids
     assert dag.get_task("save_place").downstream_task_ids == set()
     assert dag.max_active_runs == 1
+
+
+def test_till_files_are_loaded_one_run_at_a_time(dags: DagBag) -> None:
+    dag = dags.dags["ingest_epos"]
+    assert dag.get_task("load").upstream_task_ids == {"find_new_files"}
+    assert dag.max_active_runs == 1
