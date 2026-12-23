@@ -109,6 +109,18 @@ resource "aws_s3_bucket_lifecycle_configuration" "artifacts" {
       days_after_initiation = 7
     }
   }
+
+  # Query results can hold guests' details, and can be made again.
+  rule {
+    id     = "delete-old-query-results"
+    status = "Enabled"
+    filter {
+      prefix = "athena/"
+    }
+    expiration {
+      days = 7
+    }
+  }
 }
 
 output "lake_bucket" {
