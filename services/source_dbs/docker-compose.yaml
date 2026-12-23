@@ -71,6 +71,43 @@ services:
       retries: 3
       start_period: 3m
 
+  # The three outside companies' web services. Start them with "make apis-up".
+  mock-apis:
+    profiles: [apis]
+    build:
+      context: ../..
+      dockerfile: services/mock_apis/Dockerfile
+    image: acme-mock-apis:local
+    restart: unless-stopped
+    init: true
+    environment:
+      SOURCE_DBS_HOST: source-dbs
+      SOURCE_DBS_PORT: "5432"
+      VENDORS_READER_PASSWORD: ${VENDORS_READER_PASSWORD:?}
+      PROCUREMENT_API_KEY: ${PROCUREMENT_API_KEY:-}
+      WORKFORCE_CLIENT_ID: acme-hotels
+      WORKFORCE_CLIENT_SECRET: ${WORKFORCE_CLIENT_SECRET:-}
+      LOYALTY_API_KEY: ${LOYALTY_API_KEY:-}
+      # How often they misbehave, out of every 100 requests.
+      ERROR_PERCENT: "2"
+      SLOW_PERCENT: "1"
+    depends_on:
+      source-dbs:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MOCK_APIS_PORT:-8090}:8000"
+    networks: [shared]
+    mem_limit: 400m
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: "2"}
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+
 networks:
   shared:
     name: ${SHARED_NETWORK:-acme-shared}

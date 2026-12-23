@@ -9,9 +9,13 @@ on:
     paths:
       - "infra/envs/**"
       - "infra/modules/**"
-      # The code that the Lambda function is made from.
+      # The code that the Lambda function is made from: the FILES in scripts/build_lambda.py.
       - "ingestion/src/acme_ingestion/lambdas/**"
-      - "ingestion/src/acme_ingestion/core/**"
+      - "ingestion/src/acme_ingestion/core/checking.py"
+      - "ingestion/src/acme_ingestion/core/logs.py"
+      - "ingestion/src/acme_ingestion/core/manifest.py"
+      - "ingestion/src/acme_ingestion/core/raw_writer.py"
+      - "ingestion/src/acme_ingestion/core/windows.py"
       - "ingestion/src/acme_ingestion/sources/epos.py"
       - "scripts/build_lambda.py"
 

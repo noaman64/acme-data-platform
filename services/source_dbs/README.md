@@ -25,6 +25,7 @@ They listen on `localhost:5433`, and on `source-dbs:5432` for containers on the 
 - **The database sets `updated_at` on every update**, so a program that forgets can't hide a change.
 - **Each login opens one database**, and can only read it. Only `simulator` can write.
 - **The files in `init/` run once**, on the first start. Changing them does not change a server that already has data.
+- **An older copy may have an empty `vendors` database.** Fill it with `make simulator-down`, `make simulate-companies`, then `make simulator-up`.
 - **The booking log is limited to 2 GB.** If a change data capture reader stops for too long, it loses its place and needs a new full copy, but the disk does not fill up.
 
 ## How to test

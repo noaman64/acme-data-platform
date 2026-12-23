@@ -7,7 +7,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 from acme_simulator import settings
-from acme_simulator.changes import TABLES
+from acme_simulator.changes import TABLES, identifier
 from acme_simulator.history import create_history, final_rows
 from acme_simulator.live import Live
 from psycopg import sql
@@ -117,7 +117,7 @@ def test_simulator_fills_every_database_once(monkeypatch: pytest.MonkeyPatch) ->
             for table in tables:
                 row = reader.execute(
                     sql.SQL("SELECT count(*), max(updated_at) < %s FROM {}").format(
-                        sql.Identifier(table.name)
+                        identifier(table.name)
                     ),
                     [until],
                 ).fetchone()
@@ -144,7 +144,7 @@ def test_live_run_carries_on_from_the_history(monkeypatch: pytest.MonkeyPatch) -
                 saved = reader.execute(
                     sql.SQL("SELECT {} FROM {}").format(
                         sql.SQL(", ").join(map(sql.Identifier, columns)),
-                        sql.Identifier(table.name),
+                        identifier(table.name),
                     )
                 ).fetchall()
                 wanted = {tuple(row[column] for column in columns) for row in rows.values()}

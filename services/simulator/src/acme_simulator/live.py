@@ -52,7 +52,10 @@ class Live:
             .fetchone()
         )
         if row is None:
-            raise ValueError(f"{database} has no history yet. Run make simulate-history first")
+            raise ValueError(
+                f"{database} has no history yet. Run make simulate-history first, "
+                "or make simulate-companies if only the vendors database is empty"
+            )
         place: datetime = row[0]
         return place
 

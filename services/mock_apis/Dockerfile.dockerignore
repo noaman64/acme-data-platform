@@ -1,0 +1,11 @@
+# Send Docker only what this image needs. This also keeps passwords out of it.
+*
+!pyproject.toml
+!uv.lock
+!ingestion/pyproject.toml
+!services/simulator/pyproject.toml
+!services/reference/pyproject.toml
+!services/mock_apis
+**/tests
+**/__pycache__
+**/.env*

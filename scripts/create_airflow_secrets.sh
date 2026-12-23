@@ -29,6 +29,15 @@ if [ ! -f "$sources" ]; then
 fi
 PMS_READER_PASSWORD=$(sed -n 's/^PMS_READER_PASSWORD=//p' "$sources")
 export PMS_READER_PASSWORD
+# The pretend companies' logins, made by "make apis-up".
+for name in PROCUREMENT_API_KEY WORKFORCE_CLIENT_SECRET LOYALTY_API_KEY; do
+  value=$(sed -n "s/^$name=//p" "$sources")
+  if [ -z "$value" ]; then
+    echo "$name is not in $sources yet. Run make apis-up first." >&2
+    exit 1
+  fi
+  export "$name=$value"
+done
 
 # The values go through a private file in memory, because anyone on this
 # computer can see the text of a running command.
@@ -56,6 +65,9 @@ print(json.dumps({'Name': os.environ['NAME'], 'Type': 'SecureString', 'Value': v
 
 save connections/acme_warehouse "json.dumps({'conn_type': 'generic', 'password': os.environ['MOTHERDUCK_TOKEN']})"
 save connections/acme_pms_db "json.dumps({'conn_type': 'postgres', 'host': 'source-dbs', 'port': 5432, 'schema': 'pms', 'login': 'pms_reader', 'password': os.environ['PMS_READER_PASSWORD']})"
+save connections/acme_procurement_api "json.dumps({'conn_type': 'http', 'host': 'http://mock-apis:8000', 'password': os.environ['PROCUREMENT_API_KEY']})"
+save connections/acme_workforce_api "json.dumps({'conn_type': 'http', 'host': 'http://mock-apis:8000', 'login': 'acme-hotels', 'password': os.environ['WORKFORCE_CLIENT_SECRET']})"
+save connections/acme_loyalty_api "json.dumps({'conn_type': 'http', 'host': 'http://mock-apis:8000', 'password': os.environ['LOYALTY_API_KEY']})"
 save internal/fernet_key "base64.urlsafe_b64encode(os.urandom(32)).decode()"
 save internal/jwt_secret "secrets.token_hex(32)"
 save internal/admin_password "secrets.token_urlsafe(18)"

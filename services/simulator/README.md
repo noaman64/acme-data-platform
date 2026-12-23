@@ -8,7 +8,8 @@ Acts out the hotels' daily life and writes it to each source system, in that sys
 2. The stories are split into events and put in time order.
 3. `booking_platform.py` and `front_desk.py` turn each event into that system's own records.
 4. `tills.py` writes each hotel's sales file, and `uploads.py` sends it to AWS at 4am.
-5. `answers.py` saves which records are really the same person, to mark the guest matching later.
+5. `loyalty.py` and `companies.py` fill in the outside companies: the loyalty app, purchasing and staff rotas. They have their own random numbers, so they never change the hotels' history.
+6. `answers.py` saves which records are really the same person, to mark the guest matching later.
 
 The same seed always gives the same world, so the simulator can stop, start again and carry on.
 

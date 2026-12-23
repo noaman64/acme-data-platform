@@ -72,5 +72,5 @@ ignore_missing_imports = true
 
 # pytest: runs the tests.
 [tool.pytest.ini_options]
-testpaths = ["ingestion/tests", "services/reference/tests", "services/simulator/tests"]
+testpaths = ["ingestion/tests", "services/mock_apis/tests", "services/reference/tests", "services/simulator/tests"]
 addopts = ["--import-mode=importlib", "--strict-markers"]
