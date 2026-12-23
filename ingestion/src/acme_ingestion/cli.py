@@ -47,6 +47,24 @@ def copy_pms(start: date, end: date) -> None:
     jobs.validate(manifests, token)
 
 
+def copy_truth() -> None:
+    """Copy the simulator's true answers to dev, to mark the guest matching with."""
+    settings = Settings()
+    if settings.motherduck_token is None or settings.truth_reader_password is None:
+        raise ValueError("MOTHERDUCK_TOKEN and TRUTH_READER_PASSWORD must both be set")
+    if settings.acme_env != "dev":
+        raise ValueError("The answers only belong in dev")
+    login = {
+        "host": "127.0.0.1",
+        "port": 5433,
+        "dbname": "truth",
+        "user": "truth_reader",
+        "password": settings.truth_reader_password.get_secret_value(),
+    }
+    rows = jobs.copy_truth(login, settings.motherduck_token.get_secret_value())
+    log.info("answers copied", extra={"rows": rows})
+
+
 def copy_weather(start: date, end: date) -> None:
     """Collect every hotel's past weather, a month at a time, into S3 and the warehouse."""
     token = Settings().motherduck_token
@@ -90,6 +108,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "--end", required=True, type=date.fromisoformat, help="this day is not included"
         )
     copy = commands.add_parser("copy-pms", help=copy_pms.__doc__)
+    commands.add_parser("copy-truth", help=copy_truth.__doc__)
     weather = commands.add_parser("copy-weather", help=copy_weather.__doc__)
     company = commands.add_parser("copy-company", help=copy_company.__doc__)
     company.add_argument("--source", required=True, choices=list(companies.COMPANIES))
@@ -110,6 +129,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
     try:
         if options.command == "copy-pms":
             copy_pms(options.start, options.end)
+        elif options.command == "copy-truth":
+            copy_truth()
         elif options.command == "copy-weather":
             copy_weather(options.start, options.end)
         elif options.command == "copy-company":
