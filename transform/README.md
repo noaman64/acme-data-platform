@@ -4,7 +4,11 @@ The dbt project, which turns raw tables into tested, documented tables for repor
 
 - `models/staging/`: one view per raw table, with proper names and types. No business rules.
 - `models/marts/`: the final tables that people use.
-- `macros/`: pieces of SQL that several models share.
+- `seeds/`: small lists that hardly ever change, such as what the front desk's codes mean.
+- `snapshots/`: history that a source doesn't keep itself.
+- `macros/`: pieces of SQL that several models share. SQL that differs between warehouses lives here.
+
+Staging marks bad rows instead of dropping them, for example `has_known_package`. For the booking platform there are two models per table: the rows as they are now, and `_history` with every change.
 
 dbt has its own Python environment here, because its packages often clash with others.
 

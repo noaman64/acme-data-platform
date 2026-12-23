@@ -1,0 +1,145 @@
+version: 2
+
+sources:
+  - name: workforce
+    description: The staff rota software, copied once a day.
+    # GitHub's temporary tables are built from prod's raw data.
+    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    schema: workforce
+    tables:
+      - name: employees
+        description: Everyone who works, or has worked, at a hotel.
+      - name: pay_rates
+        description: Each person's hourly pay, and when it started.
+      - name: shifts
+        description: Planned shifts, including future ones.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 2, period: day}
+            error_after: {count: 4, period: day}
+      - name: clock_ins
+        description: When people really started and finished.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 2, period: day}
+            error_after: {count: 4, period: day}
+
+models:
+  - name: stg_workforce__employees
+    description: People who work, or have worked, at a hotel. One row per person.
+    columns:
+      - name: employee_id
+        description: The person's ID.
+        data_tests: [not_null, unique]
+      - name: hotel_code
+        description: Where they work.
+        data_tests: [not_null]
+      - name: first_name
+        description: First name.
+        config:
+          meta:
+            contains_pii: true
+        data_tests: [not_null]
+      - name: last_name
+        description: Last name.
+        config:
+          meta:
+            contains_pii: true
+        data_tests: [not_null]
+      - name: email
+        description: Work email, in lower case.
+        config:
+          meta:
+            contains_pii: true
+      - name: department
+        description: Their team.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [housekeeping, restaurant, kitchen, front desk]
+      - name: started_on
+        description: Their first day.
+        data_tests: [not_null]
+      - name: left_on
+        description: Their last day, if they have left.
+      - name: created_at
+        description: When the record was made.
+        data_tests: [not_null]
+      - name: updated_at
+        description: When the record last changed.
+        data_tests: [not_null]
+
+  - name: stg_workforce__pay_rates
+    description: Hourly pay. One row per person for each time it changed.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [employee_id, valid_from]
+    columns:
+      - name: employee_id
+        description: The person.
+        data_tests: [not_null]
+      - name: valid_from
+        description: The first day of this rate. It lasts until their next one.
+        data_tests: [not_null]
+      - name: hourly_rate
+        description: Pay per hour, in pounds.
+        config:
+          meta:
+            contains_pii: true
+        data_tests: [not_null]
+      - name: created_at
+        description: When the record was made.
+        data_tests: [not_null]
+      - name: updated_at
+        description: When the record last changed.
+        data_tests: [not_null]
+
+  - name: stg_workforce__shifts
+    description: Planned shifts. One row per shift.
+    columns:
+      - name: shift_id
+        description: The shift's ID.
+        data_tests: [not_null, unique]
+      - name: employee_id
+        description: Who should work it.
+        data_tests: [not_null]
+      - name: hotel_code
+        description: Where.
+        data_tests: [not_null]
+      - name: starts_at
+        description: When it should start.
+        data_tests: [not_null]
+      - name: ends_at
+        description: When it should end.
+        data_tests: [not_null]
+      - name: created_at
+        description: When the record was made.
+        data_tests: [not_null]
+      - name: updated_at
+        description: When the record last changed.
+        data_tests: [not_null]
+
+  - name: stg_workforce__clock_ins
+    description: When people really worked. A missed shift has no row. One row per shift worked.
+    columns:
+      - name: clock_in_id
+        description: The clock-in's ID.
+        data_tests: [not_null, unique]
+      - name: shift_id
+        description: The shift.
+        data_tests: [not_null]
+      - name: clocked_in_at
+        description: When they started.
+        data_tests: [not_null]
+      - name: clocked_out_at
+        description: When they finished. Empty if they are still working, or forgot.
+      - name: created_at
+        description: When the record was made.
+        data_tests: [not_null]
+      - name: updated_at
+        description: When the record last changed.
+        data_tests: [not_null]
