@@ -3,6 +3,9 @@
 !ingestion/pyproject.toml
 !ingestion/README.md
 !ingestion/src
+!services/reference/pyproject.toml
+!services/reference/README.md
+!services/reference/src
 !orchestration/dags
 !orchestration/tests
 !transform

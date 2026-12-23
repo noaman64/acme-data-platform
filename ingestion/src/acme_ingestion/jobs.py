@@ -5,7 +5,7 @@ import os
 import subprocess
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import date, timedelta
 from itertools import batched
 from pathlib import Path
 from typing import Any
@@ -13,6 +13,7 @@ from typing import Any
 import boto3
 import duckdb
 import psycopg
+from acme_reference import load_reference
 
 from acme_ingestion.core.manifest import Manifest, make_run_id
 from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifest
@@ -20,7 +21,7 @@ from acme_ingestion.core.settings import Settings
 from acme_ingestion.core.web_client import WebClient
 from acme_ingestion.core.windows import Window
 from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
-from acme_ingestion.sources import booking_cdc, companies, epos, frankfurter, pms
+from acme_ingestion.sources import booking_cdc, companies, epos, frankfurter, open_meteo, pms
 
 log = logging.getLogger(__name__)
 
@@ -129,6 +130,41 @@ def extract_company(
             for window in windows
             for manifest in companies.extract(source, client, writer, window, run_id)
         ]
+
+
+def extract_weather(hotel: str, day: date) -> str:
+    """Collect one hotel's weather for a day and the days before it that may have changed."""
+    return _read_weather([open_meteo.recent_days(hotel, day)])[0]
+
+
+def extract_past_weather(windows: Iterable[Window]) -> list[str]:
+    """Collect every hotel's weather for these windows."""
+    hotels = [hotel.code for hotel in load_reference().hotels]
+    return _read_weather(
+        [
+            open_meteo.HotelDays(hotel, w.start.date(), w.end.date() - timedelta(days=1))
+            for w in windows
+            for hotel in hotels
+        ]
+    )
+
+
+def _read_weather(wanted: Iterable[open_meteo.HotelDays]) -> list[str]:
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    writer = RawWriter(s3, read_setting(settings, "lake_bucket"), code_version=code_version())
+    run_id = make_run_id()
+    places = {hotel.code: hotel for hotel in load_reference().hotels}
+    manifests = []
+    # Well inside their limit of 600 requests a minute.
+    with WebClient(open_meteo.BASE_URL, min_interval=0.5) as client:
+        for days in wanted:
+            place = places[days.hotel]
+            open_meteo.extract_weather(
+                client, writer, days, place.latitude, place.longitude, run_id
+            )
+            manifests.append(manifest_key(open_meteo.SOURCE, open_meteo.ENTITY, days))
+    return manifests
 
 
 def keep_newest_copies(manifests: Iterable[str], motherduck_token: str) -> None:

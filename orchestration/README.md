@@ -48,6 +48,7 @@ Secrets are kept encrypted in AWS Parameter Store under `/acme-dp/<env>/airflow/
 | `reconcile_pms` | Every Monday, lists every ID at the front desk to find rows that were deleted |
 | `ingest_booking_cdc` | Every hour, loads the inserts, updates and deletes made on the booking platform |
 | `ingest_epos` | Every day, loads the till files that have arrived, however late they are |
+| `ingest_open_meteo` | Every day, collects the weather at each hotel, one step per hotel. Weather data by [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0 |
 | `ingest_procurement`, `ingest_workforce`, `ingest_loyalty` | Every day, copy data from the three outside companies' web services |
 | `transform_dbt` | Whenever new rates arrive, so once a day, builds and tests the dbt tables and records guest history, one step per table |
 
