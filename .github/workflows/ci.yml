@@ -39,6 +39,12 @@ jobs:
       - name: Check the dbt project
         run: make dbt-check
 
+      - name: Check the style of the SQL
+        run: make lint-sql
+
+      - name: Check the dbt project against dbt's advice
+        run: make dbt-review
+
       # Builds the Airflow image first, so this takes a few minutes.
       - name: Test the Airflow pipelines
         run: make test-dags

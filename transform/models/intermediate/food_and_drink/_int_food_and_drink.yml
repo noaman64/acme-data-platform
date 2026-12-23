@@ -58,17 +58,9 @@ unit_tests:
     model: stg_epos__check_lines
     given:
       - input: source('epos', 'check_lines')
-        format: sql
-        rows: |
-          select
-              cast('{"outlet":"BTN-B1","trading_day":"2026-10-01","check_no":"7","line_no":"1","opened_at":"2026-10-02 00:30:00","closed_at":"2026-10-02 00:45:00","covers":"1","item_code":"D101","item":"Pint of bitter","quantity":"1","amount_pence":"560","payment":"card","room_no":"","loyalty_no":""}' as json) as record,
-              cast('2026-10-02 06:15:00+00' as timestamptz) as _loaded_at
+        rows:
+          - record: '{"outlet":"BTN-B1","trading_day":"2026-10-01","check_no":"7","line_no":"1","opened_at":"2026-10-02 00:30:00","closed_at":"2026-10-02 00:45:00","covers":"1","item_code":"D101","item":"Pint of bitter","quantity":"1","amount_pence":"560","payment":"card","room_no":"","loyalty_no":""}'
+            _loaded_at: "2026-10-02 06:15:00+00"
     expect:
-      format: sql
-      rows: |
-        select
-            'BTN-B1-20261001-7' as check_ref,
-            cast('2026-10-01' as date) as trading_day,
-            cast('2026-10-01 23:30:00+00' as timestamptz) as opened_at,
-            cast(5.60 as decimal(12, 2)) as amount,
-            cast(null as varchar) as room_no
+      rows:
+        - {check_ref: BTN-B1-20261001-7, trading_day: 2026-10-01, opened_at: "2026-10-01 23:30:00+00", amount: 5.60, room_no: null}

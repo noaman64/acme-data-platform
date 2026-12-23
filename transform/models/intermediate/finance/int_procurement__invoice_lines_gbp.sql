@@ -54,5 +54,6 @@ inner join invoices on lines.invoice_id = invoices.invoice_id
 left join orders on invoices.order_id = orders.order_id
 left join order_lines on lines.order_line_id = order_lines.order_line_id
 left join rates
-    on invoices.invoiced_on = rates.rate_date
-    and invoices.currency = rates.currency
+    on
+        invoices.invoiced_on = rates.rate_date
+        and invoices.currency = rates.currency

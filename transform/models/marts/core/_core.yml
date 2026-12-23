@@ -2,11 +2,15 @@ version: 2
 
 models:
   - name: dim_date
+    # The metrics use this to fill in days when nothing happened.
+    time_spine:
+      standard_granularity_column: date_day
     description: Every date from 2024 to 2029. One row per day.
     config:
       contract: {enforced: true}
     columns:
       - name: date_day
+        granularity: day
         data_type: date
         description: The date.
         data_tests: [not_null, unique]

@@ -63,7 +63,8 @@ checks as (
     select
         versions.guest_id,
         sum(checks.amount) as outlet_spend,
-        sum(case when checks.stay_no is not null then checks.amount else 0 end) as spend_during_stays
+        sum(case when checks.stay_no is not null then checks.amount else 0 end)
+            as spend_during_stays
     from {{ ref('fct_epos_checks') }} as checks
     inner join versions on checks.guest_key = versions.guest_key
     group by versions.guest_id

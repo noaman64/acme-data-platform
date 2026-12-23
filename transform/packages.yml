@@ -1,3 +1,9 @@
 packages:
   - package: dbt-labs/dbt_utils
     version: 1.4.2
+  # Checks the project against dbt's recommended ways of working. See "make dbt-review".
+  - package: dbt-labs/dbt_project_evaluator
+    version: 1.4.1
+  # Compares two versions of a table, for example before and after rewriting a model.
+  - package: dbt-labs/audit_helper
+    version: 0.14.0

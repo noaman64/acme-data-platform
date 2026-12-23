@@ -93,8 +93,9 @@ days as (
     from hotels
     inner join finished on hotels.hotel_code = finished.hotel_code
     inner join {{ ref('dim_date') }} as dates
-        on dates.date_day < finished.open_day
-        and dates.date_day >= (select min(room_nights.business_date) from room_nights)
+        on
+            finished.open_day > dates.date_day
+            and dates.date_day >= (select min(room_nights.business_date) from room_nights)
 
 ),
 
@@ -115,8 +116,9 @@ added_up as (
         weather.sunshine_hours
     from days
     left join room_nights
-        on days.hotel_code = room_nights.hotel_code
-        and days.business_date = room_nights.business_date
+        on
+            days.hotel_code = room_nights.hotel_code
+            and days.business_date = room_nights.business_date
     left join outlets
         on days.hotel_code = outlets.hotel_code and days.business_date = outlets.business_date
     left join fees on days.hotel_code = fees.hotel_code and days.business_date = fees.business_date

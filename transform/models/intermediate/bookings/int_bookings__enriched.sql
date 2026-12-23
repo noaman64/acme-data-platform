@@ -40,7 +40,7 @@ with_food as (
         coalesce(lines.rooms, 0) as rooms,
         coalesce(lines.room_nights, 0) as room_nights,
         -- The number of adults is per room.
-        {{ money('coalesce(lines.room_nights, 0) * bookings.adults * packages.food_per_adult_night') }}
+        {{ money('lines.room_nights * bookings.adults * packages.food_per_adult_night') }}
             as package_food_amount,
         coalesce(payments.paid_amount, 0) as paid_amount,
         coalesce(payments.refunded_amount, 0) as refunded_amount
@@ -62,13 +62,13 @@ select
     group_ref,
     arrival_date,
     departure_date,
-    {{ dbt.datediff('arrival_date', 'departure_date', 'day') }} as nights,
+    {{ time_between('day', 'arrival_date', 'departure_date') }} as nights,
     rooms,
     room_nights,
     adults,
     children,
-    {{ money('total_amount - package_food_amount') }} as room_amount,
-    package_food_amount,
+    {{ money('total_amount - coalesce(package_food_amount, 0)') }} as room_amount,
+    coalesce(package_food_amount, 0) as package_food_amount,
     total_amount,
     {{ money('paid_amount') }} as paid_amount,
     {{ money('refunded_amount') }} as refunded_amount,

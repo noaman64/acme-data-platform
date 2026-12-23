@@ -43,7 +43,8 @@ select
     facts.*
 from pnl
 cross join facts
-where pnl.room_revenue != facts.room_revenue
+where
+    pnl.room_revenue != facts.room_revenue
     or pnl.package_food_revenue != facts.package_food_revenue
     or pnl.outlet_revenue != facts.outlet_revenue
     or pnl.labour_cost != facts.labour_cost

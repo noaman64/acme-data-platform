@@ -13,5 +13,13 @@ dependencies = [
     "duckdb==2.0.1",
 ]
 
+# Only for checking the project on a laptop or in GitHub. The Airflow image leaves them out.
+[dependency-groups]
+dev = [
+    "dbt-metricflow==0.16.0",
+    "sqlfluff==4.6.1",
+    "sqlfluff-templater-dbt==4.6.1",
+]
+
 [tool.uv]
 package = false

@@ -46,8 +46,9 @@ inner join days
 inner join business_dates
     on stays.hotel_code = business_dates.hotel_code
     -- Guests who are still here have only stayed the nights that are finished.
-    and business_dates.business_date > days.night
+    and days.night < business_dates.business_date
 left join rooms
-    on stays.stay_no = rooms.stay_no
-    and rooms.from_date <= days.night
-    and rooms.to_date > days.night
+    on
+        stays.stay_no = rooms.stay_no
+        and days.night >= rooms.from_date
+        and days.night < rooms.to_date
