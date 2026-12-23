@@ -16,6 +16,7 @@ acme:
     prod:
       <<: *connection
       path: "md:analytics_prod"
+    # Pull requests. They read dev's raw data, because prod doesn't hold every source yet.
     ci:
       <<: *connection
       path: "md:analytics_ci"

@@ -4,7 +4,7 @@ sources:
   - name: procurement
     description: The purchasing software, copied once a day. Orders and invoices hold their lines inside them.
     # GitHub's temporary tables are built from prod's raw data.
-    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    database: "raw_{{ 'dev' if target.name == 'ci' else target.name }}"
     schema: procurement
     tables:
       - name: suppliers

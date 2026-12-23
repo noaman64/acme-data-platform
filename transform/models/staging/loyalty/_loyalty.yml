@@ -4,7 +4,7 @@ sources:
   - name: loyalty
     description: The loyalty app. It can't say what changed, so everything is collected each day.
     # GitHub's temporary tables are built from prod's raw data.
-    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    database: "raw_{{ 'dev' if target.name == 'ci' else target.name }}"
     schema: loyalty
     tables:
       - name: members
