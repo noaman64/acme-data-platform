@@ -49,7 +49,7 @@ models:
       # Each table must be updated by this time every day, in UTC. The Airflow pipeline
       # check_freshness_targets checks it. A table can set its own time in its .yml file.
       +meta:
-        update_by_utc: "07:00"
+        update_by_utc: "08:00"
   # Only switched on by "make dbt-review", because it makes about 50 tables of its own.
   dbt_project_evaluator:
     +enabled: "{{ env_var('DBT_REVIEW', 'false') == 'true' }}"

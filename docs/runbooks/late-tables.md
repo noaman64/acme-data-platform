@@ -1,6 +1,6 @@
 # Tables were not updated on time
 
-Every final table has a target: it must be updated by a certain time each day, usually 07:00 UTC. The target is `update_by_utc` in `transform/dbt_project.yml`. The pipeline `check_freshness_targets` compares it with the records dbt leaves in S3.
+Every final table has a target: it must be updated by a certain time each day, usually 08:00 UTC. The target is `update_by_utc` in `transform/dbt_project.yml`. The pipeline `check_freshness_targets` compares it with the records dbt leaves in S3.
 
 People may be reading yesterday's numbers, so tell them first. The alert names each table and the reason:
 

@@ -50,7 +50,7 @@ Secrets are kept encrypted in AWS Parameter Store under `/acme-dp/<env>/airflow/
 | `ingest_epos` | Every day, loads the till files that have arrived, however late they are |
 | `ingest_open_meteo` | Every day, collects the weather at each hotel, one step per hotel. Weather data by [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0 |
 | `ingest_procurement`, `ingest_workforce`, `ingest_loyalty` | Every day, copy data from the three outside companies' web services |
-| `transform_dbt` | Whenever new rates arrive, so once a day, builds and tests the dbt tables and records guest history, one step per table |
+| `transform_dbt` | Once both the exchange rates and the till files have arrived, so once a day, builds and tests the dbt tables and records guest history, one step per table |
 | `check_freshness_targets` | Every morning, checks that each final table was updated on time, and saves the results |
 | `clean_up` | Every Sunday, deletes Airflow's records of runs over 90 days old, and checks that S3 is deleting old files |
 
@@ -63,7 +63,7 @@ After adding a dbt model, run `make airflow-image` and `make up ENV=dev` again: 
 | Alert | How serious | When it is sent |
 |---|---|---|
 | A step failed | Error | It has used up all its tries |
-| Tables not updated on time | Error | At 07:05 UTC, one alert for all of them |
+| Tables not updated on time | Error | At 08:05 UTC, one alert for all of them |
 | A run is late | Warning | A daily or weekly pipeline takes over 6 hours, or another one over 1 hour |
 | New column in a source | Warning | A source sends a column we have not seen before |
 | Old files not deleted | Warning | On Sundays, if S3 still holds files past their limit |
@@ -76,7 +76,7 @@ The late alert only covers runs that exist. `check_freshness_targets` notices if
 
 ## Is the data on time?
 
-Each final table must be updated by 07:00 UTC. The target is `update_by_utc` in `transform/dbt_project.yml`, and a table can set its own under `meta` in its `.yml` file. After changing one, build the image again.
+Each final table must be updated by 08:00 UTC. The target is `update_by_utc` in `transform/dbt_project.yml`, and a table can set its own under `meta` in its `.yml` file. After changing one, build the image again.
 
 The check reads the records that dbt leaves in S3, so it rebuilds nothing. Each day's results go to `raw_<env>.ops.slo_daily`, one row per table:
 

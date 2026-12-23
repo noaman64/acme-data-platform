@@ -19,8 +19,8 @@ def warehouse_token() -> str:
 
 
 @dag(
-    # Just after the targets, which are at 07:00 UTC.
-    schedule="5 7 * * *",
+    # Just after the targets, which are at 08:00 UTC.
+    schedule="5 8 * * *",
     start_date=datetime(2026, 12, 23, tzinfo=UTC),
     # An alert about a morning that is long gone helps nobody.
     catchup=False,
