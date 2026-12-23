@@ -6,6 +6,21 @@ Time windows include their start but not their end, so they never overlap.
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from typing import Protocol
+from zoneinfo import ZoneInfo
+
+UK = ZoneInfo("Europe/London")
+
+
+class Batch(Protocol):
+    """Anything that can name a batch and say which times it covers."""
+
+    @property
+    def start(self) -> datetime: ...
+    @property
+    def end(self) -> datetime: ...
+    @property
+    def label(self) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -40,6 +55,26 @@ class LogSlice:
         """For example 20261223T114822Z__000000160288. The time tells apart two streams
         that both start from 0, such as before and after a new full copy."""
         return f"{self.start:%Y%m%dT%H%M%SZ}__{self.first_offset:012d}"
+
+
+@dataclass(frozen=True)
+class TillDay:
+    """One hotel's trading day, from 4am to 4am in the UK."""
+
+    hotel: str
+    day: date
+
+    @property
+    def start(self) -> datetime:
+        return datetime.combine(self.day, time(4), tzinfo=UK).astimezone(UTC)
+
+    @property
+    def end(self) -> datetime:
+        return TillDay(self.hotel, self.day + timedelta(days=1)).start
+
+    @property
+    def label(self) -> str:
+        return f"{self.hotel}_{self.day:%Y%m%d}"
 
 
 def daily_windows(start: date, end: date) -> Iterator[Window]:

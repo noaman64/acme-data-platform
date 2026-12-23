@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build dbt-check airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc tf-plan
+.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build dbt-check airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc send-till-files test-lambda tf-plan
 
 # How to run dbt, which has its own environment.
 DBT = uv run --directory transform
@@ -106,6 +106,15 @@ cdc-recopy:
 # Test change data capture on a temporary copy.
 test-cdc:
 	./scripts/cdc.sh test
+
+# Send an environment every till file so far, then keep sending them, for example:
+# make send-till-files ENV=dev
+send-till-files:
+	./scripts/source_dbs.sh send-till-files $(ENV)
+
+# Test the function that checks till files, in the same image that AWS runs it in.
+test-lambda:
+	./scripts/test_lambda.sh
 
 # Start or stop Airflow, for example: make up ENV=dev
 up:

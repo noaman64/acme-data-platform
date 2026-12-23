@@ -16,6 +16,15 @@ Python package that collects data from each source, saves it unchanged to S3 and
 
 `src/acme_ingestion/sources/` has one file per data source. `src/acme_ingestion/loaders/` copies saved files into the warehouse.
 
+`src/acme_ingestion/lambdas/` holds code that AWS Lambda runs. When a till file arrives in the lake's `inbox/` folder, `till_inbox.py` checks it and saves the good rows to `raw/`:
+
+| What arrives | What happens |
+|---|---|
+| A good file | Its rows are saved, and loaded by `ingest_epos` the next morning |
+| The same day again, under any name | It replaces the earlier file |
+| A few bad rows | They go to `quarantine/` with the reasons, and the rest are saved |
+| A file that is cut off, empty, or over 10% bad | Nothing is saved, and an alert is sent |
+
 ## How to run
 
 Collect exchange rates for one day into the environment named in `.env`. `END` is not included:
@@ -48,8 +57,9 @@ After that, Airflow copies each hour's changes.
 
 ```bash
 make test
+make test-lambda
 ```
 
-The tests use a pretend S3, pretend web services and a database in memory, so they never reach the real ones.
+The tests use a pretend S3, pretend web services and a database in memory, so they never reach the real ones. `make test-lambda` packs the function and runs it in the same image that AWS uses.
 
 `tests/integration/` runs the whole pipeline three times, including dbt, and checks that the result never changes. It takes about 10 seconds.

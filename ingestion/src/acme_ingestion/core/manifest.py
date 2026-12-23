@@ -1,11 +1,12 @@
 """The manifest: a list of a batch's files, written last to show it is complete."""
 
 import hashlib
-from datetime import datetime
+from datetime import UTC, datetime
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict
 
-from acme_ingestion.core.windows import LogSlice, Window
+from acme_ingestion.core.windows import Batch
 
 
 class FileEntry(BaseModel):
@@ -36,7 +37,11 @@ class Manifest(BaseModel):
         return sum(file.rows for file in self.files)
 
 
-def make_batch_id(source: str, entity: str, window: Window | LogSlice) -> str:
+def make_run_id() -> str:
+    return f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{uuid4().hex[:8]}"
+
+
+def make_batch_id(source: str, entity: str, window: Batch) -> str:
     """Always the same for the same source, entity and window.
 
     Loading uses it to replace a batch instead of adding it twice.

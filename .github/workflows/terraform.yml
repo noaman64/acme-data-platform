@@ -9,6 +9,11 @@ on:
     paths:
       - "infra/envs/**"
       - "infra/modules/**"
+      # The code that the Lambda function is made from.
+      - "ingestion/src/acme_ingestion/lambdas/**"
+      - "ingestion/src/acme_ingestion/core/**"
+      - "ingestion/src/acme_ingestion/sources/epos.py"
+      - "scripts/build_lambda.py"
 
 permissions:
   contents: read
@@ -29,6 +34,12 @@ jobs:
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - name: Pack the Lambda function
+        run: python3 scripts/build_lambda.py
+        working-directory: .
       - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
         with:
           tflint_version: v0.66.0
@@ -84,6 +95,12 @@ jobs:
         with:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
           terraform_wrapper: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - name: Pack the Lambda function
+        run: python3 scripts/build_lambda.py
+        working-directory: .
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           aws-region: ${{ env.AWS_REGION }}
@@ -189,6 +206,12 @@ jobs:
         with:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
           terraform_wrapper: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - name: Pack the Lambda function
+        run: python3 scripts/build_lambda.py
+        working-directory: .
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           aws-region: ${{ env.AWS_REGION }}

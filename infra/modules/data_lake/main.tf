@@ -68,6 +68,18 @@ resource "aws_s3_bucket_lifecycle_configuration" "lake" {
     }
   }
 
+  # Checked rows are kept in raw/. This gives time to look into a problem file.
+  rule {
+    id     = "delete-old-inbox-files"
+    status = "Enabled"
+    filter {
+      prefix = "inbox/"
+    }
+    expiration {
+      days = 30
+    }
+  }
+
   dynamic "rule" {
     for_each = var.raw_days == null ? [] : [var.raw_days]
     content {

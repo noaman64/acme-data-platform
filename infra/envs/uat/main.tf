@@ -49,6 +49,15 @@ module "alerts" {
   env    = local.env
 }
 
+module "epos_inbox" {
+  source           = "../../modules/epos_inbox"
+  env              = local.env
+  account_id       = local.account
+  lake_bucket      = module.data_lake.lake_bucket
+  alerts_topic_arn = module.alerts.topic_arn
+  package          = "${path.module}/../../build/till_inbox.zip"
+}
+
 module "runtime_iam" {
   source           = "../../modules/runtime_iam"
   env              = local.env

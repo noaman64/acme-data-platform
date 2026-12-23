@@ -4,6 +4,8 @@ import hashlib
 import logging
 import re
 import tempfile
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -100,6 +102,94 @@ class DuckDBLoader:
         )
         return rows
 
+    def load_batches(self, manifests: Sequence[Manifest]) -> int:
+        """Load many small JSON batches of one entity at once, all or nothing.
+
+        Far quicker than one at a time when there are thousands.
+        """
+        if not manifests:
+            return 0
+        # If the same batch is here twice, only the newest attempt counts.
+        latest = {m.batch_id: m for m in sorted(manifests, key=lambda m: m.extracted_at)}
+        batches = list(latest.values())
+        ((source, entity),) = {(m.source, m.entity) for m in batches}
+        self.ensure_raw_table(source, entity)
+        try:
+            self._replace_batches(self._table(source, entity), batches)
+        except Exception:
+            self._record_runs("failed", [(manifest, 0) for manifest in batches])
+            raise
+        rows = sum(manifest.rows for manifest in batches)
+        log.info("batches loaded", extra={"source": source, "batches": len(batches), "rows": rows})
+        return rows
+
+    def _replace_batches(self, table: str, batches: list[Manifest]) -> None:
+        ids = [manifest.batch_id for manifest in batches]
+        with tempfile.TemporaryDirectory() as folder:
+            files = [
+                (manifest, entry, Path(folder) / f"{number}.jsonl.gz")
+                for number, (manifest, entry) in enumerate(
+                    (manifest, entry) for manifest in batches for entry in manifest.files
+                )
+            ]
+            with ThreadPoolExecutor(8) as pool:
+                list(pool.map(lambda file: self._download(file[1], file[2]), files))
+            # Says which batch each file belongs to. It stays on this computer.
+            columns = ", ".join(f"{name} {kind}" for name, kind in _DETAILS.items())
+            self._db.execute(f"CREATE OR REPLACE TEMP TABLE batch_files (path VARCHAR, {columns})")
+            now = datetime.now(UTC)
+            for m, entry, path in files:
+                self._db.execute(
+                    "INSERT INTO batch_files VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    [str(path), m.batch_id, m.run_id, entry.key]
+                    + [m.window_start, m.window_end, m.extracted_at, now],
+                )
+            self._db.execute("BEGIN TRANSACTION")
+            try:
+                self._db.execute(f"DELETE FROM {table} WHERE list_contains(?, _batch_id)", [ids])
+                if files:
+                    self._db.execute(
+                        f"""INSERT INTO {table}
+                            SELECT rows.json, batch_files.* EXCLUDE (path)
+                            FROM read_ndjson_objects(?, compression = 'gzip', filename = true) rows
+                            JOIN batch_files ON batch_files.path = rows.filename""",
+                        [[str(path) for _, _, path in files]],
+                    )
+                found = self._db.execute(
+                    f"""SELECT _batch_id, count(*) FROM {table}
+                        WHERE list_contains(?, _batch_id) GROUP BY ALL""",
+                    [ids],
+                ).fetchall()
+                loaded = dict(found)
+                for manifest in batches:
+                    rows = loaded.get(manifest.batch_id, 0)
+                    if rows != manifest.rows:
+                        raise ValueError(
+                            f"Loaded {rows} rows but expected {manifest.rows}: {manifest.batch_id}"
+                        )
+                self._record_runs("loaded", [(manifest, manifest.rows) for manifest in batches])
+                self._db.execute("COMMIT")
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def newest_loaded(self, source: str, entity: str) -> datetime | None:
+        """When the newest batch that has been loaded was collected."""
+        found = self._db.execute(
+            f"""SELECT max(extracted_at) FROM {self._database}.ops.ingestion_runs
+                WHERE source = ? AND entity = ? AND status = 'loaded'""",
+            [source, entity],
+        ).fetchone()
+        return found[0] if found else None
+
+    def loaded_runs(self, source: str, entity: str) -> set[str]:
+        found = self._db.execute(
+            f"""SELECT DISTINCT run_id FROM {self._database}.ops.ingestion_runs
+                WHERE source = ? AND entity = ? AND status = 'loaded'""",
+            [source, entity],
+        ).fetchall()
+        return {row[0] for row in found}
+
     def check_batch(self, manifest: Manifest) -> None:
         table = self._table(manifest.source, manifest.entity)
         found = self._db.execute(
@@ -136,10 +226,14 @@ class DuckDBLoader:
         return int(found[0]) if found else 0
 
     def record_run(self, manifest: Manifest, status: str, rows: int) -> None:
-        self._db.execute(
-            f"INSERT INTO {self._database}.ops.ingestion_runs "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [
+        self._record_runs(status, [(manifest, rows)])
+
+    def _record_runs(self, status: str, runs: list[tuple[Manifest, int]]) -> None:
+        """One command for them all, because each one is a trip to the warehouse and back."""
+        now = datetime.now(UTC)
+        values: list[object] = []
+        for manifest, rows in runs:
+            values += [
                 manifest.source,
                 manifest.entity,
                 manifest.batch_id,
@@ -152,9 +246,10 @@ class DuckDBLoader:
                 sum(file.bytes for file in manifest.files),
                 manifest.code_version,
                 manifest.extracted_at,
-                datetime.now(UTC),
-            ],
-        )
+                now,
+            ]
+        marks = ", ".join(["(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"] * len(runs))
+        self._db.execute(f"INSERT INTO {self._database}.ops.ingestion_runs VALUES {marks}", values)
 
     def _replace_batch(self, manifest: Manifest) -> int:
         table = self._table(manifest.source, manifest.entity)

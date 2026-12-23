@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Starts or stops the pretend hotel group's databases, or tests them on a temporary copy.
-# Usage: scripts/source_dbs.sh up|down|simulator-up|simulator-down|test
+# Usage: scripts/source_dbs.sh up|down|simulator-up|simulator-down|send-till-files|test
 set -euo pipefail
 cd "$(dirname "$0")/../services/source_dbs"
+# Lets the simulator read the AWS login that sends the till files.
+SIMULATOR_UID=$(id -u)
+export SIMULATOR_UID
 
 # Usage: write_passwords <file>
 write_passwords() {
@@ -36,6 +39,17 @@ case "${1:-}" in
     docker compose --project-name acme-sources --env-file .env up --detach --build --wait simulator
     echo "The simulator is running. It will also start again whenever Docker does"
     ;;
+  send-till-files)
+    if [[ ! "${2:-}" =~ ^(dev|uat|prod)$ ]]; then
+      echo "Usage: $0 send-till-files dev|uat|prod" >&2
+      exit 1
+    fi
+    # The running simulator looks for new environments only when it starts.
+    docker compose --project-name acme-sources --env-file .env build simulator
+    docker compose --project-name acme-sources --env-file .env run --rm --no-deps \
+      simulator /app/.venv/bin/acme-simulate till-files --env "$2"
+    docker compose --project-name acme-sources --env-file .env up --detach --wait simulator
+    ;;
   simulator-down)
     docker compose --project-name acme-sources --env-file .env rm --stop --force simulator
     ;;
@@ -55,7 +69,7 @@ case "${1:-}" in
     (cd ../.. && uv run pytest services/source_dbs/tests)
     ;;
   *)
-    echo "Usage: $0 up|down|simulator-up|simulator-down|test" >&2
+    echo "Usage: $0 up|down|simulator-up|simulator-down|send-till-files|test" >&2
     exit 1
     ;;
 esac
