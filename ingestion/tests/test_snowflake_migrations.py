@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
 from acme_ingestion.loaders.snowflake_loader import SnowflakeLoader
 from acme_ingestion.loaders.snowflake_migrations import Migration, migrate, read_migrations
 
@@ -72,6 +73,17 @@ def test_raw_tables_match_what_the_loader_makes(snowflake: FakeSnowflake, s3: "S
     assert len(tables) == 16
     for schema, table in tables:
         assert columns(f"{schema}.{table}") == columns("loader.made")
+
+
+def test_run_records_match_the_other_loader(snowflake: FakeSnowflake, s3: "S3Client") -> None:
+    migrate(snowflake, MIGRATIONS, "dev", BUCKET)
+    snowflake.db.execute("ATTACH ':memory:' AS raw_duckdb")
+    DuckDBLoader(snowflake.db, "raw_duckdb", s3, BUCKET)
+    ours, theirs = (
+        [row[:2] for row in snowflake.rows(f"DESCRIBE {database}.ops.ingestion_runs")]
+        for database in ("raw_dev", "raw_duckdb")
+    )
+    assert ours == theirs
 
 
 def test_bad_file_names_are_refused(tmp_path: Path) -> None:

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pytest
+from acme_ingestion import alerts, jobs
 from acme_ingestion.core.manifest import Manifest
 from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifest
 from acme_ingestion.core.windows import daily_windows
@@ -218,6 +219,69 @@ def test_a_type_we_do_not_know_is_refused(s3: "S3Client", loader: SnowflakeLoade
 def test_unsafe_names_are_refused(loader: SnowflakeLoader) -> None:
     with pytest.raises(ValueError, match="name in SQL"):
         loader.ensure_raw_table("x; drop table y", "rates")
+
+
+def test_a_run_record_says_what_happened(
+    s3: "S3Client", snowflake: FakeSnowflake, loader: SnowflakeLoader
+) -> None:
+    writer = RawWriter(s3, BUCKET, code_version="abc123")
+    bad = [{"record": {"quote": "???"}, "reasons": ["quote: unknown"]}]
+    writer.write_rejected("frankfurter", "rates", DAY_1, "run1", bad)
+    first = writer.write("frankfurter", "rates", DAY_1, "run1", RATES)
+    second = writer.write("frankfurter", "rates", DAY_2, "run1", [])
+    loader.load_batch(first)
+    loader.load_batches([second])
+    assert snowflake.rows(
+        """SELECT label, status, rows_extracted, rows_rejected, rows_loaded, code_version, columns
+            FROM raw_test.ops.ingestion_runs ORDER BY label"""
+    ) == [
+        (DAY_1.label, "loaded", 3, 1, 2, "abc123", ["quote", "rate"]),
+        (DAY_2.label, "loaded", 0, 0, 0, "abc123", []),
+    ]
+    times = "SELECT min(extract_seconds) >= 0, min(load_seconds) >= 0, min(bytes) = 0"
+    assert snowflake.rows(f"{times} FROM raw_test.ops.ingestion_runs") == [(True, True, True)]
+
+
+def test_a_column_added_anywhere_does_not_shift_the_values(
+    s3: "S3Client", snowflake: FakeSnowflake, loader: SnowflakeLoader
+) -> None:
+    runs = "raw_test.ops.ingestion_runs"
+    snowflake.db.execute(f"ALTER TABLE {runs} RENAME TO old_runs")
+    snowflake.db.execute(
+        f"CREATE TABLE {runs} AS SELECT NULL::VARCHAR AS note, * FROM raw_test.ops.old_runs"
+    )
+    collect(s3, "run1", RATES)
+    loader.load_batch(manifest(s3))
+    found = snowflake.rows(f"SELECT note, source, run_id, rows_loaded, columns FROM {runs}")
+    assert found == [(None, "frankfurter", "run1", 2, ["quote", "rate"])]
+
+
+def test_records_made_before_the_new_columns_are_not_news(
+    s3: "S3Client", snowflake: FakeSnowflake, loader: SnowflakeLoader
+) -> None:
+    collect(s3, "run1", RATES)
+    loader.load_batch(manifest(s3))
+    snowflake.db.execute("UPDATE raw_test.ops.ingestion_runs SET columns = NULL")
+    loader.load_batch(manifest(s3))
+    # Nothing to compare with yet, so the old columns are not reported as new.
+    assert loader.new_columns == {}
+
+
+def test_a_new_column_is_reported_once(
+    s3: "S3Client", loader: SnowflakeLoader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reported: list[Any] = []
+    monkeypatch.setattr(alerts, "send", lambda title, details: reported.append(details))
+    collect(s3, "run1", RATES)
+    loader.load_batch(manifest(s3))
+    for run_id in ("run2", "run3"):
+        collect(s3, run_id, [{**rate, "bank": "ECB"} for rate in RATES], DAY_2)
+        loader.load_batches([manifest(s3, DAY_2)])
+    # A column that goes missing is not new when it comes back.
+    collect(s3, "run4", RATES)
+    loader.load_batch(manifest(s3))
+    jobs.report_new_columns(loader)
+    assert reported == [{"Table": "frankfurter.rates", "Columns": "bank"}]
 
 
 def test_accepts_a_key_with_or_without_its_first_and_last_lines() -> None:

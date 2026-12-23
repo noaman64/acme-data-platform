@@ -21,6 +21,9 @@ if TYPE_CHECKING:
 TRANSLATIONS = [
     (r"\bTEMPORARY TABLE\b", "TABLE"),
     (r"\bVARIANT\b", "JSON"),
+    (r"\bARRAY\b", "VARCHAR[]"),
+    (r"\bPARSE_JSON\(", "json("),
+    (r"\bLATERAL FLATTEN\(input => (\S+)\) AS (\w+)", r"unnest(\1) AS \2 (value)"),
     (r"\bDESCRIBE TABLE\b", "DESCRIBE"),
     (r"(CREATE TABLE IF NOT EXISTS \S+) LIKE (\S+)", r"\1 AS FROM \2 LIMIT 0"),
     (r"%s", "?"),

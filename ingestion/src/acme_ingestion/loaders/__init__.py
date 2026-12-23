@@ -6,7 +6,10 @@ from acme_ingestion.core.manifest import Manifest
 
 
 class Loader(Protocol):
-    """What every warehouse's loader must do. Snowflake will be a second version."""
+    """What every warehouse's loader must do."""
+
+    # Columns that a source has never sent before, by table.
+    new_columns: dict[str, list[str]]
 
     def ensure_raw_table(self, source: str, entity: str) -> None:
         """Create the table if it does not exist yet."""
@@ -16,6 +19,3 @@ class Loader(Protocol):
 
     def check_batch(self, manifest: Manifest) -> None:
         """Fail unless the table holds exactly the batch's rows."""
-
-    def record_run(self, manifest: Manifest, status: str, rows: int) -> None:
-        """Note the result of a load in ops.ingestion_runs."""

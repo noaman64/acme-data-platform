@@ -12,8 +12,10 @@ The stage, the file formats and ops.ingestion_runs come from warehouse/snowflake
 
 import hashlib
 import io
+import json
 import logging
 import re
+import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -42,6 +44,28 @@ _DETAILS = {
     "_loaded_at": "TIMESTAMPTZ",
 }
 
+# What ops.ingestion_runs holds, as in DuckDBLoader. The table comes from the migrations.
+_RUNS = {
+    "source": "VARCHAR",
+    "entity": "VARCHAR",
+    "batch_id": "VARCHAR",
+    "run_id": "VARCHAR",
+    "window_start": "TIMESTAMPTZ",
+    "window_end": "TIMESTAMPTZ",
+    "status": "VARCHAR",
+    "rows_extracted": "BIGINT",
+    "rows_loaded": "BIGINT",
+    "bytes": "BIGINT",
+    "code_version": "VARCHAR",
+    "extracted_at": "TIMESTAMPTZ",
+    "recorded_at": "TIMESTAMPTZ",
+    "label": "VARCHAR",
+    "rows_rejected": "BIGINT",
+    "extract_seconds": "DOUBLE",
+    "load_seconds": "DOUBLE",
+    "columns": "ARRAY",
+}
+
 _SAFE_NAME = re.compile(r"[a-z][a-z0-9_]*")
 
 # The folder that the stage points to. COPY INTO wants the rest of each file's name.
@@ -61,8 +85,11 @@ class SnowflakeLoader:
         self._db = connection
         self._database = _safe(database)
         self._ops = f"{self._database}.ops"
+        self._runs = f"{self._ops}.ingestion_runs"
         self._s3 = s3
         self._bucket = bucket
+        # Columns that a source has never sent before, by table. See _note_new_columns.
+        self.new_columns: dict[str, list[str]] = {}
 
     def ensure_raw_table(self, source: str, entity: str) -> None:
         self._run(f"CREATE SCHEMA IF NOT EXISTS {self._database}.{_safe(source)}")
@@ -106,7 +133,7 @@ class SnowflakeLoader:
     def newest_loaded(self, source: str, entity: str) -> datetime | None:
         """When the newest batch that has been loaded was collected."""
         found: tuple[datetime | None] = self._run(
-            f"""SELECT max(extracted_at) FROM {self._ops}.ingestion_runs
+            f"""SELECT max(extracted_at) FROM {self._runs}
                 WHERE source = %s AND entity = %s AND status = 'loaded'""",
             [source, entity],
         ).fetchone()
@@ -114,7 +141,7 @@ class SnowflakeLoader:
 
     def loaded_runs(self, source: str, entity: str) -> set[str]:
         found = self._run(
-            f"""SELECT DISTINCT run_id FROM {self._ops}.ingestion_runs
+            f"""SELECT DISTINCT run_id FROM {self._runs}
                 WHERE source = %s AND entity = %s AND status = 'loaded'""",
             [source, entity],
         ).fetchall()
@@ -154,32 +181,51 @@ class SnowflakeLoader:
         ).fetchone()
         return int(missing)
 
-    def record_run(self, manifest: Manifest, status: str, rows: int) -> None:
-        self._record_runs(status, [(manifest, rows)])
-
-    def _record_runs(self, status: str, runs: list[tuple[Manifest, int]]) -> None:
+    def _record_runs(self, status: str, runs: list[tuple[Manifest, int]], seconds: float) -> None:
         now = datetime.now(UTC)
         self._insert_values(
-            f"{self._ops}.ingestion_runs",
+            self._runs,
+            _RUNS,
             [
-                [
-                    manifest.source,
-                    manifest.entity,
-                    manifest.batch_id,
-                    manifest.run_id,
-                    manifest.window_start,
-                    manifest.window_end,
-                    status,
-                    manifest.rows,
-                    rows,
-                    sum(file.bytes for file in manifest.files),
-                    manifest.code_version,
-                    manifest.extracted_at,
-                    now,
-                ]
+                {
+                    "source": manifest.source,
+                    "entity": manifest.entity,
+                    "batch_id": manifest.batch_id,
+                    "run_id": manifest.run_id,
+                    "window_start": manifest.window_start,
+                    "window_end": manifest.window_end,
+                    "status": status,
+                    "rows_extracted": manifest.rows + manifest.rows_rejected,
+                    "rows_loaded": rows,
+                    "bytes": sum(file.bytes for file in manifest.files),
+                    "code_version": manifest.code_version,
+                    "extracted_at": manifest.extracted_at,
+                    "recorded_at": now,
+                    "label": manifest.label,
+                    "rows_rejected": manifest.rows_rejected,
+                    "extract_seconds": manifest.extract_seconds,
+                    # Batches loaded together share the time equally, so adding them up is right.
+                    "load_seconds": round(seconds / len(runs), 3),
+                    "columns": manifest.columns,
+                }
                 for manifest, rows in runs
             ],
         )
+
+    def _note_new_columns(self, batches: list[Manifest]) -> None:
+        """Compare with every earlier batch. The first batch of a source is never news."""
+        source, entity = batches[0].source, batches[0].entity
+        found = self._run(
+            f"""SELECT DISTINCT CAST(names.value AS VARCHAR)
+                FROM {self._runs} AS runs, LATERAL FLATTEN(input => runs.columns) AS names
+                WHERE runs.source = %s AND runs.entity = %s AND runs.status = 'loaded'""",
+            [source, entity],
+        ).fetchall()
+        seen = {row[0] for row in found}
+        sent = {name for manifest in batches for name in manifest.columns}
+        if seen and (new := sorted(sent - seen)):
+            log.warning("new columns", extra={"source": source, "entity": entity, "columns": new})
+            self.new_columns.setdefault(f"{source}.{entity}", []).extend(new)
 
     def _load(self, batches: list[Manifest]) -> None:
         ((source, entity),) = {(m.source, m.entity) for m in batches}
@@ -189,15 +235,17 @@ class SnowflakeLoader:
         # A Parquet file says what its columns are, so those tables are made from the file.
         if not is_parquet:
             self.ensure_raw_table(source, entity)
+        started = time.monotonic()
         try:
             columns = self._check_files([entry for _, entry in files])
             if is_parquet:
                 self._ensure_columns(source, table, columns)
             if files:
                 self._copy(files, columns, is_parquet)
-            self._replace(table, batches, columns, has_files=bool(files))
+            self._replace(table, batches, columns, started, has_files=bool(files))
         except Exception:
-            self._record_runs("failed", [(manifest, 0) for manifest in batches])
+            failed = [(manifest, 0) for manifest in batches]
+            self._record_runs("failed", failed, time.monotonic() - started)
             raise
 
     def _check_files(self, entries: list[FileEntry]) -> dict[str, str]:
@@ -267,15 +315,29 @@ class SnowflakeLoader:
         now = datetime.now(UTC)
         self._insert_values(
             f"{self._ops}.batch_files",
+            _DETAILS,
             [
-                [m.batch_id, m.run_id, entry.key]
-                + [m.window_start, m.window_end, m.extracted_at, now]
+                {
+                    "_batch_id": m.batch_id,
+                    "_run_id": m.run_id,
+                    "_source_file": entry.key,
+                    "_window_start": m.window_start,
+                    "_window_end": m.window_end,
+                    "_extracted_at": m.extracted_at,
+                    "_loaded_at": now,
+                }
                 for m, entry in files
             ],
         )
 
     def _replace(
-        self, table: str, batches: list[Manifest], columns: dict[str, str], *, has_files: bool
+        self,
+        table: str,
+        batches: list[Manifest],
+        columns: dict[str, str],
+        started: float,
+        *,
+        has_files: bool,
     ) -> None:
         """All or nothing: if any step fails, the earlier copy is still there."""
         ids = [manifest.batch_id for manifest in batches]
@@ -303,22 +365,31 @@ class SnowflakeLoader:
                     raise ValueError(
                         f"Loaded {rows} rows but expected {manifest.rows}: {manifest.batch_id}"
                     )
-            self._record_runs("loaded", [(manifest, manifest.rows) for manifest in batches])
+            self._note_new_columns(batches)
+            done = [(manifest, manifest.rows) for manifest in batches]
+            self._record_runs("loaded", done, time.monotonic() - started)
             self._run("COMMIT")
         except Exception:
             self._run("ROLLBACK")
             raise
 
-    def _insert_values(self, table: str, rows: list[list[Any]]) -> None:
-        """One command for them all, because each one is a trip to the warehouse and back."""
-        marks = ", ".join(f"({_marks(row)})" for row in rows)
-        # Written out in full, so that the time zone is never left to guesswork.
-        values = [
-            value.isoformat() if isinstance(value, datetime) else value
-            for row in rows
-            for value in row
-        ]
-        self._run(f"INSERT INTO {table} VALUES {marks}", values)
+    def _insert_values(self, table: str, kinds: dict[str, str], rows: list[dict[str, Any]]) -> None:
+        """One command for them all, because each one is a trip to the warehouse and back.
+
+        Every column is named, so that adding one later can't put values in the wrong place.
+        """
+        names = ", ".join(kinds)
+        # Snowflake doesn't allow functions such as PARSE_JSON in VALUES, so they go outside it.
+        converted = ", ".join(
+            f"CAST({f'PARSE_JSON(given.{name})' if kind == 'ARRAY' else f'given.{name}'} AS {kind})"
+            for name, kind in kinds.items()
+        )
+        marks = ", ".join([f"({_marks(list(kinds))})"] * len(rows))
+        self._run(
+            f"""INSERT INTO {table} ({names})
+                SELECT {converted} FROM (VALUES {marks}) AS given ({names})""",
+            [_as_text(row[name]) for row in rows for name in kinds],
+        )
 
     def _run(self, command: str, values: Sequence[Any] | None = None) -> Cursor:
         cursor = self._db.cursor()
@@ -327,6 +398,13 @@ class SnowflakeLoader:
 
     def _table(self, source: str, entity: str) -> str:
         return f"{self._database}.{_safe(source)}.{_safe(entity)}"
+
+
+def _as_text(value: Any) -> Any:
+    if isinstance(value, datetime):
+        # Written out in full, so that the time zone is never left to guesswork.
+        return value.isoformat()
+    return json.dumps(value) if isinstance(value, list) else value
 
 
 def _snowflake_type(field: pa.Field) -> str:
