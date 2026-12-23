@@ -57,6 +57,7 @@ name = "acme-ingestion"
 version = "0.1.0"
 source = { editable = "ingestion" }
 dependencies = [
+    { name = "acme-reference" },
     { name = "boto3" },
     { name = "confluent-kafka" },
     { name = "duckdb" },
@@ -69,6 +70,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "acme-reference", editable = "services/reference" },
     { name = "boto3", specifier = ">=1.43" },
     { name = "confluent-kafka", specifier = ">=2.16" },
     { name = "duckdb", specifier = "==2.0.1" },

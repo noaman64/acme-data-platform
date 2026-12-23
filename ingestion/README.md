@@ -63,6 +63,12 @@ make copy-company SOURCE=workforce START=2024-12-23 END=2026-12-22
 
 `SOURCE` can be `procurement`, `workforce` or `loyalty`. Each one is mostly a list of settings in `sources/companies.py`.
 
+To collect the past weather at every hotel, from [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0):
+
+```bash
+make copy-weather START=2024-12-23 END=2026-12-22
+```
+
 ## How to test
 
 ```bash

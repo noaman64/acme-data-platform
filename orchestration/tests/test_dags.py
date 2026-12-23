@@ -110,3 +110,9 @@ def test_every_company_has_its_own_pipeline(dags: DagBag) -> None:
         )
         assert interval.start == datetime(2026, 12, 23, tzinfo=UTC)
         assert interval.end == datetime(2026, 12, 24, tzinfo=UTC)
+
+
+def test_weather_has_one_step_per_hotel(dags: DagBag) -> None:
+    dag = dags.dags["ingest_open_meteo"]
+    assert dag.get_task("extract").is_mapped
+    assert dag.get_task("load").upstream_task_ids == {"extract"}

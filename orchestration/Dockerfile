@@ -14,10 +14,12 @@ RUN cd /opt/airflow/transform \
 # The constraints file lists versions known to work with this Airflow.
 # Naming Airflow again stops pip from changing its version.
 COPY --chown=airflow:root ingestion /opt/airflow/ingestion
+COPY --chown=airflow:root services/reference /opt/airflow/reference
 RUN pip install --no-cache-dir \
     --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt \
     apache-airflow==3.4.1 \
     astronomer-cosmos==1.16.1 \
+    /opt/airflow/reference \
     /opt/airflow/ingestion
 
 COPY --chown=airflow:root orchestration/dags /opt/airflow/dags

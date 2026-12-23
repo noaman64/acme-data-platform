@@ -47,6 +47,15 @@ def copy_pms(start: date, end: date) -> None:
     jobs.validate(manifests, token)
 
 
+def copy_weather(start: date, end: date) -> None:
+    """Collect every hotel's past weather, a month at a time, into S3 and the warehouse."""
+    token = Settings().motherduck_token
+    if token is None:
+        raise ValueError("MOTHERDUCK_TOKEN is not set")
+    manifests = jobs.extract_past_weather(monthly_windows(start, end))
+    jobs.load_together(manifests, token.get_secret_value())
+
+
 def copy_company(source: str, start: date, end: date) -> None:
     """Copy an outside company's past, a month at a time, into S3 and the warehouse."""
     settings = Settings()
@@ -81,9 +90,10 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "--end", required=True, type=date.fromisoformat, help="this day is not included"
         )
     copy = commands.add_parser("copy-pms", help=copy_pms.__doc__)
+    weather = commands.add_parser("copy-weather", help=copy_weather.__doc__)
     company = commands.add_parser("copy-company", help=copy_company.__doc__)
     company.add_argument("--source", required=True, choices=list(companies.COMPANIES))
-    for command in (copy, company):
+    for command in (copy, weather, company):
         command.add_argument("--start", required=True, type=date.fromisoformat)
         command.add_argument(
             "--end", required=True, type=date.fromisoformat, help="this day is not included"
@@ -100,6 +110,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
     try:
         if options.command == "copy-pms":
             copy_pms(options.start, options.end)
+        elif options.command == "copy-weather":
+            copy_weather(options.start, options.end)
         elif options.command == "copy-company":
             copy_company(options.source, options.start, options.end)
         else:
