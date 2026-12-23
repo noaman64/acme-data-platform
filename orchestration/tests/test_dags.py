@@ -73,10 +73,9 @@ def test_every_dbt_model_has_its_own_step(dags: DagBag) -> None:
     assert snapshot in dag.get_task(guests).upstream_task_ids
 
 
-def test_transform_waits_for_rates_and_till_sales(dags: DagBag) -> None:
-    rates = dags.dags["ingest_frankfurter"].get_task("validate")
-    tills = dags.dags["ingest_epos"].get_task("load")
-    updated = {asset.name for asset in [*rates.outlets, *tills.outlets]}
+def test_transform_starts_when_till_sales_arrive(dags: DagBag) -> None:
+    """They are the last daily data to arrive."""
+    updated = {asset.name for asset in dags.dags["ingest_epos"].get_task("load").outlets}
     condition = dags.dags["transform_dbt"].timetable.asset_condition
     assert {asset.name for asset in condition.objects} == updated
 
