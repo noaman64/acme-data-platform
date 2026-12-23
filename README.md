@@ -50,10 +50,3 @@ make test-cdc       # test change data capture on a temporary copy
 ```
 
 Running all of it needs your own AWS, MotherDuck and GitHub accounts. There is no single command for that yet. The guides in [infra/](infra/README.md), [services/](services/README.md) and [orchestration/](orchestration/README.md) cover their own parts.
-
-## What a company would do differently
-
-- Airflow runs on one laptop, not on a service that is always on.
-- MotherDuck's free plan has one login for every environment here, and allows about 20 minutes of computing a day.
-- All three environments share one AWS account, kept apart by permissions.
-- One person writes, reviews and approves everything.
