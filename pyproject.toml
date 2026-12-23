@@ -64,7 +64,7 @@ select = [
 [tool.mypy]
 plugins = ["pydantic.mypy"]
 strict = true
-files = ["bi", "ingestion", "services"]
+files = ["bi", "ingestion", "scripts/tests", "services"]
 mypy_path = ["ingestion/src", "services/mock_apis/src", "services/reference/src", "services/simulator/src"]
 explicit_package_bases = true
 
@@ -75,5 +75,5 @@ ignore_missing_imports = true
 
 # pytest: runs the tests.
 [tool.pytest.ini_options]
-testpaths = ["bi/tests", "ingestion/tests", "services/mock_apis/tests", "services/reference/tests", "services/simulator/tests"]
+testpaths = ["bi/tests", "ingestion/tests", "services/mock_apis/tests", "services/reference/tests", "services/simulator/tests", "scripts/tests"]
 addopts = ["--import-mode=importlib", "--strict-markers"]

@@ -91,3 +91,7 @@ make dbt-review
 ```
 
 `make fix-sql` puts most style problems right. The rules are in [the standards](../docs/standards/dbt-sql.md).
+
+On GitHub, a pull request builds and tests only the models it changes and those that depend on them. They go into their own schemas, such as `pr_12_marts` in `analytics_ci`, and everything else is read from dev. The schemas are removed when the pull request closes.
+
+One known gap: these checks should only be able to write to `analytics_ci`, but MotherDuck's token can write anywhere. In Snowflake, a separate role for the checks closes this gap.

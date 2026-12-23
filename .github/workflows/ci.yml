@@ -50,7 +50,7 @@ jobs:
           }
           part python 'bi/|ingestion/|orchestration/|scripts/|services/|transform/|\.pre-commit'
           part databases 'ingestion/|services/|scripts/source_dbs'
-          part dbt 'transform/'
+          part dbt 'transform/|scripts/build_changed_models'
           part airflow 'ingestion/|orchestration/|services/reference/|transform/|\.dockerignore'
           part lambda 'ingestion/|scripts/(build|test)_lambda|services/reference/'
           part cdc 'ingestion/|services/(cdc|source_dbs|reference|simulator)/|scripts/(cdc|source_dbs)'
@@ -123,6 +123,34 @@ jobs:
 
       - name: Check the dbt project against dbt's advice
         run: make dbt-review
+
+  # Builds only the models that changed, and those that depend on them, in their own schemas.
+  # Forks and Dependabot can't read the warehouse's token, so this is skipped for them.
+  dbt-build:
+    needs: [changes, dbt]
+    if: >-
+      needs.changes.outputs.dbt == 'true'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+
+      - name: Build and test what changed
+        run: scripts/build_changed_models.sh HEAD^1
+        env:
+          MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+          DBT_SCHEMA: pr_${{ github.event.pull_request.number }}
 
   # Builds the Airflow image first, so this takes a few minutes.
   airflow:
@@ -203,7 +231,7 @@ jobs:
   # The one result that must pass before merging. Parts that didn't change are skipped.
   checks:
     if: always()
-    needs: [changes, python, databases, dbt, airflow, lambda, cdc, security]
+    needs: [changes, python, databases, dbt, dbt-build, airflow, lambda, cdc, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
