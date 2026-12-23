@@ -16,6 +16,7 @@ import psycopg
 import pyarrow as pa
 from acme_reference import load_reference
 
+from acme_ingestion import exports
 from acme_ingestion.core.manifest import Manifest, make_run_id
 from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifest
 from acme_ingestion.core.settings import Settings
@@ -289,6 +290,17 @@ def validate(manifests: Iterable[str], motherduck_token: str) -> None:
         loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
         for key in manifests:
             loader.check_batch(read_manifest(s3, bucket, key))
+
+
+def export(name: str, day: date, motherduck_token: str) -> int:
+    """Save a list from the warehouse as a file in S3. Returns the number of rows."""
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    bucket = read_setting(settings, "artifacts_bucket")
+    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
+        rows = exports.export(connection, f"analytics_{settings.acme_env}", s3, bucket, name, day)
+    log.info("exported %s", name, extra={"rows": rows})
+    return rows
 
 
 def save_dbt_results(folder: Path, name: str) -> list[str]:

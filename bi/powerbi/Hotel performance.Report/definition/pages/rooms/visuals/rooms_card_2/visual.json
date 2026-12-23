@@ -1,0 +1,38 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "rooms_card_2",
+  "position": {
+    "x": 440.0,
+    "y": 20,
+    "z": 10000,
+    "width": 400.0,
+    "height": 110,
+    "tabOrder": 10000
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Daily results"
+                    }
+                  },
+                  "Property": "Average daily rate"
+                }
+              },
+              "queryRef": "Daily results.Average daily rate",
+              "nativeQueryRef": "Average daily rate"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

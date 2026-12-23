@@ -76,6 +76,11 @@ def test_transform_starts_when_rates_arrive(dags: DagBag) -> None:
     assert {asset.name for asset in condition.objects} == updated
 
 
+def test_an_old_campaign_list_is_never_sent(dags: DagBag) -> None:
+    """Someone may have withdrawn their consent since, so missed weeks are not caught up."""
+    assert not dags.dags["export_campaigns"].catchup
+
+
 def test_front_desk_run_covers_one_hour(dags: DagBag) -> None:
     dag = dags.dags["ingest_pms"]
     interval = dag.timetable.infer_manual_data_interval(

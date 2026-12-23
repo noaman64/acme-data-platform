@@ -1,0 +1,96 @@
+/// The guests, without names or email addresses. One row per person.
+table Guests
+
+	/// People we know of.
+	measure 'Number of guests' = COUNTROWS(Guests)
+		formatString: #,##0
+
+	/// Those who agreed to marketing and have an email address.
+	measure 'Guests we may email' = CALCULATE(COUNTROWS(Guests), Guests[can_be_emailed] = TRUE())
+		formatString: #,##0
+
+	/// Spending for each guest, on rooms, food and drink.
+	measure 'Average spend' = AVERAGE(Guests[total_spend])
+		formatString: £#,##0
+
+	column guest_id
+		dataType: string
+		isKey
+		isHidden
+		summarizeBy: none
+		sourceColumn: guest_id
+
+	column home_region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: home_region
+
+	column loyalty_tier
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: loyalty_tier
+
+	column can_be_emailed
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: can_be_emailed
+
+	column stays
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: stays
+
+	column nights
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: nights
+
+	column total_spend
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: total_spend
+
+	column last_night
+		dataType: dateTime
+		formatString: d mmm yyyy
+		isHidden
+		summarizeBy: none
+		sourceColumn: last_night
+
+	column favourite_hotel_code
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: favourite_hotel_code
+
+	column 'Loyalty level' = IF(ISBLANK(Guests[loyalty_tier]), "not a member", Guests[loyalty_tier])
+		dataType: string
+		summarizeBy: none
+
+	column 'Last stay' = SWITCH(TRUE(), ISBLANK(Guests[last_night]), "never stayed", Guests[last_night] >= EDATE(TODAY(), -12), "in the past year", "over a year ago")
+		dataType: string
+		summarizeBy: none
+
+	partition Guests = m
+		mode: import
+		source =
+				let
+					Source = PostgreSQL.Database(Server, Database, [CreateNavigationProperties = false]),
+					Rows = Source{[Schema = "marts", Item = "mart_guest_profiles"]}[Data],
+					Columns = Table.SelectColumns(Rows, {
+						"guest_id",
+						"home_region",
+						"loyalty_tier",
+						"can_be_emailed",
+						"stays",
+						"nights",
+						"total_spend",
+						"last_night",
+						"favourite_hotel_code"
+					})
+				in
+					Columns

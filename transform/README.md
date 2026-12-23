@@ -23,6 +23,7 @@ Staging marks bad rows instead of dropping them, for example `has_known_package`
 | `fct_shifts` | shift that is over |
 | `fct_invoice_lines` | line on a supplier's invoice |
 | `mart_guest_profiles` | guest |
+| `mart_lapsed_guests` | guest to invite back, sent to S3 every Monday |
 | `dim_guests` | guest, for each time they moved. Facts point to the guest as they were at the time |
 
 Their columns and types are fixed by contracts, so a change that would break a report fails here first. Guests' and employees' personal details are readable only in prod. Elsewhere they are replaced by codes.
@@ -40,6 +41,12 @@ make dbt-build ENV=dev
 ```
 
 If a test fails, the tables that depend on it are not rebuilt, so bad data stops there.
+
+To make a website that describes every table, and shows where its data comes from and who uses it:
+
+```bash
+make dbt-docs
+```
 
 To ask for a measure by name:
 

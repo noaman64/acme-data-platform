@@ -1,0 +1,33 @@
+/// The hotels. One row per hotel.
+table Hotels
+
+	column hotel_code
+		dataType: string
+		isKey
+		isHidden
+		summarizeBy: none
+		sourceColumn: hotel_code
+
+	column hotel_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: hotel_name
+
+	column region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: region
+
+	partition Hotels = m
+		mode: import
+		source =
+				let
+					Source = PostgreSQL.Database(Server, Database, [CreateNavigationProperties = false]),
+					Rows = Source{[Schema = "marts", Item = "dim_hotels"]}[Data],
+					Columns = Table.SelectColumns(Rows, {
+						"hotel_code",
+						"hotel_name",
+						"region"
+					})
+				in
+					Columns

@@ -1,0 +1,11 @@
+relationship 09c295d6-045a-5e2a-9158-07364dcc581a
+	fromColumn: 'Daily results'.hotel_code
+	toColumn: Hotels.hotel_code
+
+relationship e9e5e78a-0aee-5f27-96fb-f45c9007a31a
+	fromColumn: 'Daily results'.business_date
+	toColumn: Dates.date_day
+
+relationship 0e5bc2d6-b085-54e5-b059-cdadfc88419c
+	fromColumn: Guests.favourite_hotel_code
+	toColumn: Hotels.hotel_code

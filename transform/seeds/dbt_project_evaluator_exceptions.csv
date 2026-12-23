@@ -13,3 +13,4 @@ fct_direct_join_to_source,child,int_guests__matching_quality,Compares our matchi
 fct_marts_or_intermediate_dependent_on_source,child,int_guests__matching_quality,The true answers are only for this one check
 fct_missing_primary_key_tests,resource_name,int_guests__matching_quality,Always exactly one row
 fct_rejoining_of_upstream_concepts,child,fct_bookings,Reads the list of IDs again to remove deleted bookings cheaply
+fct_rejoining_of_upstream_concepts,child,mart_lapsed_guests,Needs bookings to come and hotel names as well as the guest profile

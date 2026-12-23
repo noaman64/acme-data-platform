@@ -1,0 +1,27 @@
+version: 2
+
+# Who uses our tables, so we know who to tell before changing one.
+exposures:
+  - name: hotel_performance_report
+    label: Hotel performance report
+    description: Power BI report with profit and loss by hotel, occupancy over time and groups of guests. Kept in bi/powerbi/.
+    type: dashboard
+    maturity: medium
+    url: https://github.com/noaman64/acme-data-platform/tree/main/bi/powerbi
+    owner:
+      name: data-platform
+    depends_on:
+      - ref('fct_daily_hotel_pnl')
+      - ref('dim_hotels')
+      - ref('dim_date')
+      - ref('mart_guest_profiles')
+
+  - name: lapsed_guests_export
+    label: Weekly list of guests to invite back
+    description: A CSV file in S3 every Monday, for a marketing system to pick up. The Airflow pipeline export_campaigns makes it. The columns are fixed by the table's contract.
+    type: application
+    maturity: medium
+    owner:
+      name: data-platform
+    depends_on:
+      - ref('mart_lapsed_guests')

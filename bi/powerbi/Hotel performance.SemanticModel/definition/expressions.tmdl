@@ -1,0 +1,5 @@
+/// MotherDuck's address for programs that use Postgres.
+expression Server = "pg.eu-central-1-aws.motherduck.com" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+/// The environment to read: analytics_dev, analytics_uat or analytics_prod.
+expression Database = "analytics_dev" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
