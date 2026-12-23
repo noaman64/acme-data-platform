@@ -16,6 +16,8 @@ Python package that collects data from each source, saves it unchanged to S3 and
 | `raw_writer.py` | Saves records to S3, then writes the manifest |
 | `checking.py` | Checks each record, and says why any were rejected |
 
+Three files watch over the platform, and Airflow runs them: `alerts.py` sends alerts, `freshness.py` checks that the final tables were updated on time, and `old_files.py` checks that S3 deletes old files.
+
 `src/acme_ingestion/sources/` has one file per data source. `src/acme_ingestion/loaders/` copies saved files into the warehouse. There is a loader for MotherDuck, which every job uses, and one for the Snowflake trial, which no job uses yet.
 
 `src/acme_ingestion/lambdas/` holds code that AWS Lambda runs. When a till file arrives in the lake's `inbox/` folder, `till_inbox.py` checks it and saves the good rows to `raw/`:
@@ -43,6 +45,12 @@ Then load it into the warehouse. Loading a day again replaces it:
 
 ```bash
 make load SOURCE=frankfurter ENTITY=rates START=2026-10-01 END=2026-10-02
+```
+
+To load a whole raw table again from the files in S3, without asking the source:
+
+```bash
+make reload SOURCE=pms ENTITY=stays
 ```
 
 To collect, load and build the dbt tables in one go:

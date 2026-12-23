@@ -22,6 +22,12 @@ secret() {
     aws ssm get-parameter --profile "acme-$env" --with-decryption \
     --name "/acme-dp/$env/airflow/internal/$1" --query Parameter.Value --output text
 }
+# Where Airflow keeps its logs. Not a secret, but the name differs in each environment.
+ARTIFACTS_BUCKET=$(AWS_CONFIG_FILE=~/.aws-acme-airflow/config \
+  AWS_SHARED_CREDENTIALS_FILE=~/.aws-acme-airflow/credentials \
+  aws ssm get-parameter --profile "acme-$env" \
+  --name "/acme-dp/$env/config/artifacts_bucket" --query Parameter.Value --output text)
+export ARTIFACTS_BUCKET
 AIRFLOW_FERNET_KEY=$(secret fernet_key)
 AIRFLOW_JWT_SECRET=$(secret jwt_secret)
 AIRFLOW_ADMIN_PASSWORD=$(secret admin_password)

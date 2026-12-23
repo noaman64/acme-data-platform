@@ -15,8 +15,8 @@ def warehouse_token() -> str:
 
 
 @dag(
-    # Mondays at 08:00, after the dbt tables are ready.
-    schedule="0 8 * * 1",
+    # Mondays at 09:00, after the dbt tables are ready.
+    schedule="0 9 * * 1",
     start_date=datetime(2026, 12, 21, tzinfo=UTC),
     # An old list is no use, because consent may have changed since.
     catchup=False,

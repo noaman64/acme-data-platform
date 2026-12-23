@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -49,7 +50,7 @@ def sent_messages(monkeypatch: pytest.MonkeyPatch, env: str, alert: Any, context
 
 def test_failure_says_what_broke_and_where(monkeypatch: pytest.MonkeyPatch) -> None:
     [message] = sent_messages(monkeypatch, "prod", alerts.task_failed, FAILED)
-    assert message["Subject"] == "[PROD] ingest_frankfurter.load failed"
+    assert message["Subject"] == "[PROD] Error: ingest_frankfurter.load failed"
     for detail in ("prod", "ingest_frankfurter", "load", "run1", "http://localhost:8080/log"):
         assert detail in message["Message"]
     assert "something private" not in message["Message"]
@@ -57,7 +58,7 @@ def test_failure_says_what_broke_and_where(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_late_run_says_when_it_was_due(monkeypatch: pytest.MonkeyPatch) -> None:
     [message] = sent_messages(monkeypatch, "uat", alerts.run_late, LATE)
-    assert message["Subject"] == "[UAT] transform_dbt is late"
+    assert message["Subject"] == "[UAT] Warning: transform_dbt is late"
     assert "run2" in message["Message"]
     assert "2026-12-23 07:00" in message["Message"]
 
@@ -66,10 +67,41 @@ def test_dev_only_writes_to_the_log(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     assert sent_messages(monkeypatch, "dev", alerts.task_failed, FAILED) == []
-    assert "[DEV] ingest_frankfurter.load failed" in caplog.text
+    assert "[DEV] Error: ingest_frankfurter.load failed" in caplog.text
 
 
 def test_long_names_are_shortened(monkeypatch: pytest.MonkeyPatch) -> None:
     long = {"ti": SimpleNamespace(dag_id="d" * 90, task_id="t" * 90, run_id="r", log_url="u")}
     [message] = sent_messages(monkeypatch, "prod", alerts.task_failed, long)
     assert len(message["Subject"]) == 100
+
+
+EVERY_ALERT = [
+    (alerts.task_failed, FAILED),
+    (alerts.run_late, LATE),
+    (lambda columns: alerts.new_columns("pms.guests", columns), ["nickname"]),
+    (alerts.tables_late, {"fct_bookings": "not updated"}),
+    (alerts.files_kept_too_long, {"exports/": "2 file(s) older than the limit of 30 days"}),
+    # An alert that gives no severity, owner or runbook of its own.
+    (lambda details: alerts.send("Something new", details), {"Table": "rates"}),
+]
+
+
+@pytest.mark.parametrize(("alert", "context"), EVERY_ALERT)
+def test_every_alert_says_how_serious_it_is_and_what_to_do(
+    monkeypatch: pytest.MonkeyPatch, alert: Any, context: Any
+) -> None:
+    [message] = sent_messages(monkeypatch, "prod", alert, context)
+    lines = dict(line.split(": ", 1) for line in message["Message"].splitlines())
+    assert lines["Severity"] in (alerts.ERROR, alerts.WARNING)
+    assert lines["Owner"] == "data-platform"
+    folder, name = lines["Runbook"].rsplit("/", 1)
+    assert folder == alerts.RUNBOOKS
+    assert (Path(__file__).parents[2] / "docs/runbooks" / name).is_file()
+
+
+def test_late_tables_are_reported_together(monkeypatch: pytest.MonkeyPatch) -> None:
+    reasons = {"dim_guests": "updated late", "fct_bookings": "not updated"}
+    [message] = sent_messages(monkeypatch, "prod", alerts.tables_late, reasons)
+    assert message["Subject"] == "[PROD] Error: 2 table(s) not updated on time"
+    assert "dim_guests: updated late\nfct_bookings: not updated" in message["Message"]
