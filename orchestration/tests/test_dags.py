@@ -62,7 +62,9 @@ def test_every_dbt_model_has_its_own_step(dags: DagBag) -> None:
     assert staging in dag.get_task(final).upstream_task_ids
     snapshot = next(t for t in dag.task_ids if "snp_pms__guests" in t)
     assert any("stg_pms__guests" in t for t in dag.get_task(snapshot).upstream_task_ids)
-    assert dag.get_task("check_freshness").upstream_task_ids == {final, snapshot}
+    # The last check waits for everything that nothing else waits for.
+    last = {t.task_id for t in dag.tasks if t.downstream_task_ids == {"check_freshness"}}
+    assert {final, snapshot} <= last == dag.get_task("check_freshness").upstream_task_ids
 
 
 def test_transform_starts_when_rates_arrive(dags: DagBag) -> None:

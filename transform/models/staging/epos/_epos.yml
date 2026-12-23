@@ -1,0 +1,86 @@
+version: 2
+
+sources:
+  - name: epos
+    description: Restaurant and bar sales, sent by the tills as one file per hotel per day.
+    # GitHub's temporary tables are built from prod's raw data.
+    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    schema: epos
+    tables:
+      - name: check_lines
+        description: Lines on each restaurant or bar bill, as text.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 2, period: day}
+            error_after: {count: 4, period: day}
+
+models:
+  - name: stg_epos__check_lines
+    description: Lines on restaurant and bar bills. One row per line.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [check_ref, line_no]
+    columns:
+      - name: check_ref
+        description: The bill, as outlet, trading day and number. The front desk uses the same one.
+        data_tests: [not_null]
+      - name: line_no
+        description: The line's place on the bill.
+        data_tests: [not_null]
+      - name: hotel_code
+        description: The hotel.
+        data_tests: [not_null]
+      - name: outlet_code
+        description: The restaurant or bar.
+        data_tests: [not_null]
+      - name: trading_day
+        description: The day the sale counts towards. Sales after midnight belong to the day before.
+        data_tests: [not_null]
+      - name: opened_at
+        description: When the bill was started.
+        data_tests: [not_null]
+      - name: closed_at
+        description: When it was paid.
+        data_tests: [not_null]
+      - name: covers
+        description: How many people. It is the same on every line of a bill, so don't add it up.
+        data_tests: [not_null]
+      - name: item_code
+        description: The item's code.
+        data_tests: [not_null]
+      - name: item_name
+        description: The item's name on the till.
+        data_tests: [not_null]
+      - name: has_known_item
+        description: Whether the code is a real one.
+        data_tests: [not_null]
+      - name: quantity
+        description: How many. Negative if an item was taken off the bill.
+        data_tests: [not_null]
+      - name: is_taken_off
+        description: Whether this line takes an item off the bill.
+        data_tests: [not_null]
+      - name: amount
+        description: The amount in pounds.
+        data_tests: [not_null]
+      - name: tip_amount
+        description: The tip in pounds, on a bill's first line. Empty before 22 December 2026, when the tills started sending it.
+      - name: payment_method
+        description: How it was paid. Room means it is on the guest's hotel bill.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [card, cash, room]
+      - name: room_no
+        description: The room it was charged to.
+      - name: loyalty_no
+        description: The loyalty card shown, if any.
+        config:
+          meta:
+            contains_pii: true
+      - name: loaded_at
+        description: When the row was loaded into the warehouse.
+        data_tests: [not_null]

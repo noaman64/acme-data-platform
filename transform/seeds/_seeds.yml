@@ -1,0 +1,24 @@
+version: 2
+
+seeds:
+  - name: pms_codes
+    description: What the front desk system's short codes mean. One row per code in each set.
+    config:
+      schema: seeds
+      column_types: {code_set: varchar, code: varchar, meaning: varchar}
+      meta:
+        owner: data-platform
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [code_set, code]
+    columns:
+      - name: code_set
+        description: Which column the code is used in.
+        data_tests: [not_null]
+      - name: code
+        description: The code, as the front desk system stores it.
+        data_tests: [not_null]
+      - name: meaning
+        description: What the code means.
+        data_tests: [not_null]
