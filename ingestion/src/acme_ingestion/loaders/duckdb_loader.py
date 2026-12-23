@@ -170,7 +170,7 @@ class DuckDBLoader:
                 self._db.execute(f"DELETE FROM {table} WHERE list_contains(?, _batch_id)", [ids])
                 if files:
                     self._db.execute(
-                        f"""INSERT INTO {table}
+                        f"""INSERT INTO {table} (record, {", ".join(_DETAILS)})
                             SELECT rows.json, batch_files.* EXCLUDE (path)
                             FROM read_ndjson_objects(?, compression = 'gzip', filename = true) rows
                             JOIN batch_files ON batch_files.path = rows.filename""",
@@ -349,7 +349,7 @@ class DuckDBLoader:
             details = ", ".join(f"?::{kind} AS {name}" for name, kind in _DETAILS.items())
             command = f"INSERT INTO {table} BY NAME SELECT *, {details} FROM read_parquet(?)"
         else:
-            command = f"""INSERT INTO {table}
+            command = f"""INSERT INTO {table} (record, {", ".join(_DETAILS)})
                 SELECT json, ?, ?, ?, ?, ?, ?, ?
                 FROM read_ndjson_objects(?, compression = 'gzip')"""
         result = self._db.execute(

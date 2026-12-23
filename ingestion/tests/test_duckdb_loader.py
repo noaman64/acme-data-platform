@@ -161,6 +161,19 @@ def test_records_made_before_the_new_columns_are_kept(
     assert newer.new_columns == {}
 
 
+def test_tables_may_have_columns_from_a_newer_version(
+    s3: "S3Client", db: duckdb.DuckDBPyConnection, loader: DuckDBLoader
+) -> None:
+    """Otherwise every load fails after going back to an earlier version."""
+    collect(s3, "run1", RATES)
+    loader.load_batch(manifest(s3))
+    db.execute("ALTER TABLE raw_test.ops.ingestion_runs ADD COLUMN from_the_future VARCHAR")
+    db.execute("ALTER TABLE raw_test.frankfurter.rates ADD COLUMN from_the_future VARCHAR")
+    loader.load_batch(manifest(s3))
+    loader.load_batches([manifest(s3)])
+    assert rows(db, "SELECT DISTINCT status FROM raw_test.ops.ingestion_runs") == [("loaded",)]
+
+
 def test_a_new_column_is_reported_once(
     s3: "S3Client", loader: DuckDBLoader, monkeypatch: pytest.MonkeyPatch
 ) -> None:
