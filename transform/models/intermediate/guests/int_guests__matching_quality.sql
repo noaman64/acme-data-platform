@@ -1,6 +1,6 @@
 {# Compares our matching with the simulator's true answers. A real company could not do this.
-   Only in dev, where "make copy-truth" copies the answers, and in a local copy of dev. #}
-{{ config(enabled=target.name in ('dev', 'local')) }}
+   Only in MotherDuck's dev, where "make copy-truth" copies the answers, and in a local copy of dev. #}
+{{ config(enabled=target.type == 'duckdb' and target.name in ('dev', 'local')) }}
 
 with matched as (
 

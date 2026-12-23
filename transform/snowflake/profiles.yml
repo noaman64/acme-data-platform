@@ -1,0 +1,33 @@
+# How dbt connects to Snowflake instead of MotherDuck. The targets have the same names, so the
+# models don't need to know which warehouse they are in. To use it: --profiles-dir snowflake
+# The login comes from environment variables, never from here. SNOWFLAKE_PRIVATE_KEY is the
+# key itself, on one line, without its first and last lines.
+acme:
+  target: "{{ env_var('ACME_ENV', 'dev') }}"
+  outputs:
+    dev: &connection
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      private_key: "{{ env_var('SNOWFLAKE_PRIVATE_KEY') }}"
+      role: transformer_dev
+      warehouse: transforming_wh_dev
+      database: analytics_dev
+      schema: "{{ env_var('DBT_SCHEMA', 'main') }}"
+      threads: 4
+    uat:
+      <<: *connection
+      role: transformer_uat
+      warehouse: transforming_wh_uat
+      database: analytics_uat
+    prod:
+      <<: *connection
+      role: transformer_prod
+      warehouse: transforming_wh_prod
+      database: analytics_prod
+    # Reads prod's raw data, like GitHub's temporary tables in MotherDuck.
+    ci:
+      <<: *connection
+      role: transformer_ci
+      warehouse: transforming_wh_dev
+      database: analytics_ci

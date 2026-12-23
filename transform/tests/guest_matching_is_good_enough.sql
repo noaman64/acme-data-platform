@@ -1,5 +1,5 @@
 {# Joining two different people is far worse than missing a match, so the limit is stricter. #}
-{{ config(enabled=target.name in ('dev', 'local'), severity='warn') }}
+{{ config(enabled=target.type == 'duckdb' and target.name in ('dev', 'local'), severity='warn') }}
 
 select
     pairs_precision,

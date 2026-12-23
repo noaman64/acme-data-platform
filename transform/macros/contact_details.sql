@@ -1,7 +1,22 @@
+{# Only the digits of some text. #}
+{% macro only_digits(column) -%}
+    {{ return(adapter.dispatch('only_digits')(column)) }}
+{%- endmacro %}
+
+{# The 'g' means every match, not only the first. #}
+{% macro duckdb__only_digits(column) -%}
+    regexp_replace({{ column }}, '[^0-9]', '', 'g')
+{%- endmacro %}
+
+{# Snowflake always replaces every match. #}
+{% macro snowflake__only_digits(column) -%}
+    regexp_replace({{ column }}, '[^0-9]', '')
+{%- endmacro %}
+
 {# A UK phone number in international form, such as +447199000048, however it was typed.
    Empty if it doesn't have the right number of digits. #}
 {% macro clean_phone(column) -%}
-    {%- set digits = "regexp_replace(" ~ column ~ ", '[^0-9]', '', 'g')" -%}
+    {%- set digits = only_digits(column) -%}
     case
         when {{ digits }} like '440%' and length({{ digits }}) = 13
             then '+44' || substr({{ digits }}, 4)

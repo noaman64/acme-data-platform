@@ -20,6 +20,10 @@ dev = [
     "sqlfluff==4.6.1",
     "sqlfluff-templater-dbt==4.6.1",
 ]
+# Only for running dbt on Snowflake. Left out unless asked for: uv sync --group snowflake
+snowflake = [
+    "dbt-snowflake==1.12.6",
+]
 
 [tool.uv]
 package = false

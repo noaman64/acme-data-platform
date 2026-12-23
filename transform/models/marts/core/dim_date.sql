@@ -24,8 +24,8 @@ select
     cast({{ dbt.date_trunc('month', 'days.date_day') }} as date) as month_start,
     cast({{ dbt.date_trunc('week', 'days.date_day') }} as date) as week_start,
     -- 1 is Monday.
-    cast(extract(isodow from days.date_day) as integer) as day_of_week,
-    extract(isodow from days.date_day) >= 6 as is_weekend,
+    cast({{ day_of_week('days.date_day') }} as integer) as day_of_week,
+    {{ day_of_week('days.date_day') }} >= 6 as is_weekend,
     coalesce(holidays.is_england_and_wales, false) as is_bank_holiday_england_and_wales,
     coalesce(holidays.is_scotland, false) as is_bank_holiday_scotland
 from days

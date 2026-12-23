@@ -18,6 +18,15 @@
     (cast({{ expression }} as timestamp) at time zone 'Europe/London')
 {%- endmacro %}
 
+{# convert_timezone gives UTC but doesn't say so. The cast then uses the session's time zone,
+   which infra/snowflake sets to UTC for everybody. #}
+{% macro snowflake__uk_time_to_utc(expression) -%}
+    cast(
+        convert_timezone('Europe/London', 'UTC', cast({{ expression }} as timestamp_ntz))
+        as timestamp_tz
+    )
+{%- endmacro %}
+
 {# Debezium writes dates like 2027-01-15Z. #}
 {% macro cdc_date(column, key) -%}
     cast(left({{ json_text(column, key) }}, 10) as date)

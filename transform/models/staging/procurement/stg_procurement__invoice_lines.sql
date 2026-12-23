@@ -4,8 +4,9 @@ lines as (
 
     select
         cast({{ json_text('record', 'id') }} as integer) as invoice_id,
-        {{ json_rows('record', 'invoice-lines') }} as line
+        invoice_lines.value as line
     from latest
+    {{ json_rows('latest.record', 'invoice-lines', 'invoice_lines') }}
 
 )
 
