@@ -18,6 +18,10 @@ dependencies = [
     "pydantic-settings>=2.12",
 ]
 
+# Only for loading into Snowflake. Version 4, because Airflow 3.4.1 is tested with 4.8.1.
+[project.optional-dependencies]
+snowflake = ["snowflake-connector-python>=4.8,<5"]
+
 [project.scripts]
 acme-ingest = "acme_ingestion.cli:main"
 

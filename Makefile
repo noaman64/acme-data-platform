@@ -1,7 +1,7 @@
 # Short names for common commands. Run them as "make test", "make lint" and so on.
 # The indented lines must start with a Tab, not spaces.
 
-.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build copy-raw dbt-local dbt-check lint-sql fix-sql dbt-review dbt-docs metrics airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies copy-company copy-weather copy-truth send-till-files test-lambda tf-plan
+.PHONY: setup lint test warehouse-setup extract load pipeline copy-pms dbt-build copy-raw dbt-local dbt-check lint-sql fix-sql dbt-review dbt-docs metrics airflow-image test-dags up down sources-up sources-down test-sources simulate-history simulator-up simulator-down cdc-up cdc-down cdc-status cdc-recopy test-cdc apis-up simulate-companies copy-company copy-weather copy-truth send-till-files test-lambda tf-plan snowflake-migrate dbt-check-snowflake
 
 # How to run dbt, which has its own environment.
 DBT = uv run --directory transform
@@ -105,6 +105,15 @@ metrics:
 dbt-check:
 	MOTHERDUCK_TOKEN=unused $(DBT) dbt deps
 	MOTHERDUCK_TOKEN=unused $(DBT) dbt parse --warn-error
+
+# The same check for Snowflake. The login is made up, because nothing connects.
+dbt-check-snowflake: transform/dbt_packages
+	SNOWFLAKE_ACCOUNT=unused SNOWFLAKE_USER=unused SNOWFLAKE_PRIVATE_KEY=unused \
+		$(DBT) --group snowflake dbt parse --warn-error --profiles-dir snowflake --target-path target/snowflake
+
+# Make Snowflake's raw tables, for example: make snowflake-migrate ENV=dev
+snowflake-migrate:
+	ACME_ENV=$(ENV) uv run --env-file .env python -m acme_ingestion.loaders.snowflake_migrations warehouse/snowflake/migrations
 
 # Build the Airflow image, which every environment uses.
 airflow-image:

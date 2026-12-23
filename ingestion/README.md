@@ -16,7 +16,7 @@ Python package that collects data from each source, saves it unchanged to S3 and
 | `raw_writer.py` | Saves records to S3, then writes the manifest |
 | `checking.py` | Checks each record, and says why any were rejected |
 
-`src/acme_ingestion/sources/` has one file per data source. `src/acme_ingestion/loaders/` copies saved files into the warehouse.
+`src/acme_ingestion/sources/` has one file per data source. `src/acme_ingestion/loaders/` copies saved files into the warehouse. There is a loader for MotherDuck, which every job uses, and one for the Snowflake trial, which no job uses yet.
 
 `src/acme_ingestion/lambdas/` holds code that AWS Lambda runs. When a till file arrives in the lake's `inbox/` folder, `till_inbox.py` checks it and saves the good rows to `raw/`:
 
