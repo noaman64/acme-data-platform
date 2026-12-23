@@ -4,7 +4,7 @@ sources:
   - name: booking_cdc
     description: The online booking platform's changes, read from its database log every hour. Each raw row is one insert, update or delete, kept as JSON.
     # GitHub's temporary tables are built from prod's raw data.
-    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    database: "raw_{{ 'dev' if target.name == 'ci' else target.name }}"
     schema: booking_cdc
     tables:
       - name: accounts

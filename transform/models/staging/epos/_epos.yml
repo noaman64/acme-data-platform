@@ -4,7 +4,7 @@ sources:
   - name: epos
     description: Restaurant and bar sales, sent by the tills as one file per hotel per day.
     # GitHub's temporary tables are built from prod's raw data.
-    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    database: "raw_{{ 'dev' if target.name == 'ci' else target.name }}"
     schema: epos
     tables:
       - name: check_lines
