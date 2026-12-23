@@ -50,6 +50,8 @@ To make a website that describes every table, and shows where its data comes fro
 make dbt-docs
 ```
 
+The version on `main` is published at <https://noaman64.github.io/acme-data-platform/>.
+
 To ask for a measure by name:
 
 ```bash

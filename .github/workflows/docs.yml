@@ -1,0 +1,64 @@
+# Publishes the dbt documentation as a website whenever the dbt project changes on main.
+# The site is public, which is fine because the data is made up. A company would put its own
+# behind a login.
+name: docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "transform/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    # Someone could start this by hand on another branch, so check.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write # publish the site
+      id-token: write # prove to GitHub Pages where the site comes from
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Download the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+
+      # Asks dev which columns each table has. It reads no rows, so it uses very little of
+      # the warehouse's daily allowance.
+      - name: Make the site
+        working-directory: transform
+        env:
+          MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+        run: |
+          uv run --locked dbt deps --quiet
+          uv run --locked dbt docs generate --static --target dev
+          mkdir "$RUNNER_TEMP/site"
+          cp target/static_index.html "$RUNNER_TEMP/site/index.html"
+
+      - name: Pack the site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+
+      - name: Publish the site
+        id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
