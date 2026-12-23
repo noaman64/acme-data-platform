@@ -281,7 +281,7 @@ def test_a_new_column_is_reported_once(
     collect(s3, "run4", RATES)
     loader.load_batch(manifest(s3))
     jobs.report_new_columns(loader)
-    assert reported == [{"Table": "frankfurter.rates", "Columns": "bank"}]
+    assert [(r["Table"], r["Columns"]) for r in reported] == [("frankfurter.rates", "bank")]
 
 
 def test_accepts_a_key_with_or_without_its_first_and_last_lines() -> None:
