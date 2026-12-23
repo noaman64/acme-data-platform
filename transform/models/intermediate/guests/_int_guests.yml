@@ -1,0 +1,283 @@
+version: 2
+
+sources:
+  - name: truth
+    description: The simulator's true answers. Only used to mark the guest matching.
+    database: "raw_{{ target.name }}"
+    schema: truth
+    tables:
+      - name: person_records
+        description: Which person each record really belongs to. Copied by make copy-truth.
+
+models:
+  - name: int_guests__identifiers
+    description: Every record of a guest in every system, with contact details written in one way. One row per record.
+    columns:
+      - name: record_key
+        description: The system and its ID together.
+        data_tests: [not_null, unique]
+      - name: source_system
+        description: Where the record is.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [booking, pms, loyalty]
+      - name: source_id
+        description: Its ID in that system.
+        data_tests: [not_null]
+      - name: first_name
+        description: First name.
+        config:
+          meta:
+            contains_pii: true
+      - name: last_name
+        description: Last name.
+        config:
+          meta:
+            contains_pii: true
+      - name: initials
+        description: First letters of both names, in lower case.
+        config:
+          meta:
+            contains_pii: true
+      - name: email
+        description: In lower case. Empty if it isn't a real address.
+        config:
+          meta:
+            contains_pii: true
+      - name: phone
+        description: In international form, such as +447199000048. Empty if it isn't a UK number.
+        config:
+          meta:
+            contains_pii: true
+      - name: postcode
+        description: In capitals, without spaces.
+        config:
+          meta:
+            contains_pii: true
+      - name: loyalty_no
+        description: Their loyalty number, if the record has one.
+        config:
+          meta:
+            contains_pii: true
+      - name: created_at
+        description: When the record was made.
+        data_tests: [not_null]
+      - name: updated_at
+        description: When it last changed.
+        data_tests: [not_null]
+
+  - name: int_guests__matched
+    description: Which records are the same person. Uses fixed rules, so every match can be explained. One row per record.
+    columns:
+      - name: record_key
+        description: The system and its ID together.
+        data_tests: [not_null, unique]
+      - name: source_system
+        description: Where the record is.
+        data_tests: [not_null]
+      - name: source_id
+        description: Its ID in that system.
+        data_tests: [not_null]
+      - name: guest_id
+        description: The person. It comes from their oldest record, so it stays the same when new records arrive. It changes only if that record is deleted, or if two groups turn out to be one person.
+        data_tests: [not_null]
+      - name: matched_by
+        description: The strongest rule that links this record to another.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [loyalty number, email, booking, phone, name and postcode, not matched]
+      - name: is_settled
+        description: Whether matches were passed along every chain. If not, raise the number of passes.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true]
+
+  - name: int_guests__golden
+    description: The best details we have for each person. Names come from their bookings, addresses from the front desk, and consent only from the loyalty app. One row per person.
+    columns:
+      - name: guest_id
+        description: The person.
+        data_tests: [not_null, unique]
+      - name: first_name
+        description: First name.
+        config:
+          meta:
+            contains_pii: true
+      - name: last_name
+        description: Last name.
+        config:
+          meta:
+            contains_pii: true
+      - name: email
+        description: Their most recently updated email.
+        config:
+          meta:
+            contains_pii: true
+      - name: phone
+        description: Their most recently updated phone number.
+        config:
+          meta:
+            contains_pii: true
+      - name: town
+        description: Where they live now.
+      - name: region
+        description: The part of the UK they live in now.
+      - name: postcode
+        description: Their postcode now.
+        config:
+          meta:
+            contains_pii: true
+      - name: loyalty_no
+        description: Their loyalty number, if they are a member.
+        config:
+          meta:
+            contains_pii: true
+      - name: loyalty_tier
+        description: Their loyalty level.
+      - name: date_of_birth
+        description: From the loyalty app.
+        config:
+          meta:
+            contains_pii: true
+      - name: has_marketing_consent
+        description: Whether they agreed to marketing. False unless the loyalty app says yes.
+        data_tests: [not_null]
+      - name: consent_changed_at
+        description: When they last chose.
+      - name: records
+        description: How many records they have.
+        data_tests: [not_null]
+      - name: systems
+        description: How many systems they are in.
+        data_tests: [not_null]
+      - name: first_seen_at
+        description: When their oldest record was made.
+        data_tests: [not_null]
+
+  - name: int_guests__matching_quality
+    description: How good the matching is, compared with the simulator's true answers. Only in dev. One row.
+    columns:
+      - name: right_pairs
+        description: Pairs of records that we joined, and should have.
+        data_tests: [not_null]
+      - name: wrong_pairs
+        description: Pairs we joined, but are different people. The worst mistake, because one guest could see another's details.
+        data_tests: [not_null]
+      - name: missed_pairs
+        description: Pairs we should have joined, but didn't.
+        data_tests: [not_null]
+      - name: pairs_precision
+        description: The share of our pairs that are right.
+        data_tests: [not_null]
+      - name: pairs_recall
+        description: The share of true pairs that we found.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: the_same_person_gets_one_id
+    description: >
+      Ann booked with one email and joined the loyalty app with another. Her front desk record
+      links the two, by booking and by loyalty number. Bob is found by phone although his name
+      is mistyped, and Cat by her name and postcode.
+    # Each guest_id is made from the oldest record, named in the comment above it.
+    model: int_guests__matched
+    given:
+      - input: ref('int_guests__identifiers')
+        rows:
+          - {record_key: booking|a, source_system: booking, source_id: a, first_name: Ann, last_name: Lee, initials: al, email: ann@example.com, created_at: 2025-01-01}
+          - {record_key: pms|1, source_system: pms, source_id: '1', first_name: Ann, last_name: Lee, initials: al, loyalty_no: AC1, created_at: 2025-01-02}
+          - {record_key: loyalty|AC1, source_system: loyalty, source_id: AC1, first_name: Ann, last_name: Lee, initials: al, email: other@example.com, loyalty_no: AC1, created_at: 2025-01-03}
+          - {record_key: booking|b, source_system: booking, source_id: b, first_name: Bob, last_name: Smith, initials: bs, phone: '+447199000001', created_at: 2025-01-04}
+          - {record_key: pms|2, source_system: pms, source_id: '2', first_name: Bob, last_name: Smtih, initials: bs, phone: '+447199000001', created_at: 2025-01-05}
+          - {record_key: pms|3, source_system: pms, source_id: '3', first_name: Cat, last_name: Hill, initials: ch, postcode: EH11CC, created_at: 2025-01-06}
+          - {record_key: pms|4, source_system: pms, source_id: '4', first_name: Cat, last_name: Hill, initials: ch, postcode: EH11CC, created_at: 2025-01-07}
+      - input: ref('int_stays__enriched')
+        rows:
+          - {guest_no: 1, booking_id: x, booking_ref: REF1}
+      - input: ref('stg_booking__bookings')
+        rows:
+          - {booking_id: x, account_id: a}
+    expect:
+      rows:
+        # booking|a
+        - {record_key: booking|a, guest_id: a0da96f1a59b7e20a702181f6c2f1c53, matched_by: booking}
+        # booking|a
+        - {record_key: pms|1, guest_id: a0da96f1a59b7e20a702181f6c2f1c53, matched_by: loyalty number}
+        # booking|a
+        - {record_key: loyalty|AC1, guest_id: a0da96f1a59b7e20a702181f6c2f1c53, matched_by: loyalty number}
+        # booking|b
+        - {record_key: booking|b, guest_id: 11778003e35be7ad816e8f26c09e1538, matched_by: phone}
+        # booking|b
+        - {record_key: pms|2, guest_id: 11778003e35be7ad816e8f26c09e1538, matched_by: phone}
+        # pms|3
+        - {record_key: pms|3, guest_id: e4cd7e9d8f087230037d42d983d2b2c2, matched_by: name and postcode}
+        # pms|3
+        - {record_key: pms|4, guest_id: e4cd7e9d8f087230037d42d983d2b2c2, matched_by: name and postcode}
+
+  - name: different_people_stay_apart
+    description: >
+      A couple who share an email, a phone, a home and a booking. Two people with the same name
+      in different places. A record with no details at all. Two people with the same name and
+      postcode, but different phones.
+    # Each guest_id is made from the oldest record, named in the comment above it.
+    model: int_guests__matched
+    given:
+      - input: ref('int_guests__identifiers')
+        rows:
+          - {record_key: booking|a, first_name: Dan, last_name: Wood, initials: dw, email: woods@example.com, phone: '+447199000002', postcode: G11CC, created_at: 2025-01-01}
+          - {record_key: pms|1, first_name: Eve, last_name: Wood, initials: ew, email: woods@example.com, phone: '+447199000002', postcode: G11CC, created_at: 2025-01-02}
+          - {record_key: pms|2, first_name: John, last_name: Smith, initials: js, postcode: LS11CC, created_at: 2025-01-03}
+          - {record_key: pms|3, first_name: John, last_name: Smith, initials: js, postcode: CF11CC, created_at: 2025-01-04}
+          - {record_key: pms|4, created_at: 2025-01-05}
+          - {record_key: pms|5, first_name: Amy, last_name: Hall, initials: ah, phone: '+447199000005', postcode: M11CC, created_at: 2025-01-06}
+          - {record_key: pms|6, first_name: Amy, last_name: Hall, initials: ah, phone: '+447199000006', postcode: M11CC, created_at: 2025-01-07}
+      - input: ref('int_stays__enriched')
+        rows:
+          - {guest_no: 1, booking_id: x, booking_ref: REF1}
+      - input: ref('stg_booking__bookings')
+        rows:
+          - {booking_id: x, account_id: a}
+    expect:
+      rows:
+        # booking|a
+        - {record_key: booking|a, guest_id: a0da96f1a59b7e20a702181f6c2f1c53, matched_by: not matched}
+        # pms|1
+        - {record_key: pms|1, guest_id: 3f7a84c1368c69c2a4b7eb1a0030939a, matched_by: not matched}
+        # pms|2
+        - {record_key: pms|2, guest_id: f63b6a809f20fa27142962943de91f9c, matched_by: not matched}
+        # pms|3
+        - {record_key: pms|3, guest_id: e4cd7e9d8f087230037d42d983d2b2c2, matched_by: not matched}
+        # pms|4
+        - {record_key: pms|4, guest_id: a6bdd5cc4fe3909d80599cc9b0a707e1, matched_by: not matched}
+        # pms|5
+        - {record_key: pms|5, guest_id: b328cede768d665efbb875ea33b766cb, matched_by: not matched}
+        # pms|6
+        - {record_key: pms|6, guest_id: 2680a68d9978855b162d21f32a55ea56, matched_by: not matched}
+
+  - name: phone_numbers_are_cleaned
+    model: int_guests__identifiers
+    given:
+      - input: ref('stg_booking__accounts')
+        rows:
+          - {account_id: a, email: a@example.com, phone: 07199 000048}
+          - {account_id: b, email: n/a, phone: +44 (0)7199 000048}
+          - {account_id: c, email: a at example.com, phone: '+447199000048'}
+          - {account_id: d, phone: 123}
+      - input: ref('stg_pms__guests')
+        rows: []
+      - input: ref('stg_loyalty__members')
+        rows:
+          - {member_no: AC1, full_name: Mary Ann O'Neill}
+    expect:
+      rows:
+        - {source_id: a, email: a@example.com, phone: '+447199000048', last_name: null}
+        - {source_id: b, email: null, phone: '+447199000048', last_name: null}
+        - {source_id: c, email: null, phone: '+447199000048', last_name: null}
+        - {source_id: d, email: null, phone: null, last_name: null}
+        - {source_id: AC1, email: null, phone: null, last_name: Ann O'Neill}

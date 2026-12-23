@@ -1,0 +1,97 @@
+version: 2
+
+sources:
+  - name: loyalty
+    description: The loyalty app. It can't say what changed, so everything is collected each day.
+    # GitHub's temporary tables are built from prod's raw data.
+    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    schema: loyalty
+    tables:
+      - name: members
+        description: Every loyalty member.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 2, period: day}
+            error_after: {count: 4, period: day}
+      - name: points
+        description: Every time points were earned or spent.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 2, period: day}
+            error_after: {count: 4, period: day}
+
+models:
+  - name: stg_loyalty__members
+    description: Loyalty members, without anyone who has left. One row per member.
+    columns:
+      - name: member_no
+        description: The number on their loyalty card.
+        data_tests: [not_null, unique]
+      - name: email
+        description: In lower case. Often not the one they book with.
+        config:
+          meta:
+            contains_pii: true
+      - name: phone
+        description: As they typed it.
+        config:
+          meta:
+            contains_pii: true
+      - name: full_name
+        description: First and last name together.
+        config:
+          meta:
+            contains_pii: true
+      - name: postcode
+        description: In capitals, without spaces.
+        config:
+          meta:
+            contains_pii: true
+      - name: date_of_birth
+        description: Date of birth.
+        config:
+          meta:
+            contains_pii: true
+      - name: tier
+        description: Their level.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [bronze, silver, gold]
+      - name: has_marketing_consent
+        description: Whether they agreed to marketing. This app is the only place that decides it.
+        data_tests: [not_null]
+      - name: consent_changed_at
+        description: When they last chose.
+        data_tests: [not_null]
+      - name: joined_at
+        description: When they joined.
+        data_tests: [not_null]
+
+  - name: stg_loyalty__points
+    description: Points earned and spent. One row per change.
+    columns:
+      - name: points_id
+        description: The change's ID.
+        data_tests: [not_null, unique]
+      - name: member_no
+        description: The member.
+        data_tests: [not_null]
+      - name: points
+        description: How many. Negative when spent.
+        data_tests: [not_null]
+      - name: reason
+        description: Why.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [stay, dining, reward]
+      - name: reference
+        description: The stay or restaurant bill it is for.
+      - name: created_at
+        description: When the record was made.
+        data_tests: [not_null]

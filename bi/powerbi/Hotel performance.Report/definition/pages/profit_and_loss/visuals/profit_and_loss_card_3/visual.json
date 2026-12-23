@@ -1,0 +1,38 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "profit_and_loss_card_3",
+  "position": {
+    "x": 650.0,
+    "y": 20,
+    "z": 3000,
+    "width": 295.0,
+    "height": 110,
+    "tabOrder": 3000
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Daily results"
+                    }
+                  },
+                  "Property": "Labour cost share"
+                }
+              },
+              "queryRef": "Daily results.Labour cost share",
+              "nativeQueryRef": "Labour cost share"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

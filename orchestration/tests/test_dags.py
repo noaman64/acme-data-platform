@@ -62,13 +62,23 @@ def test_every_dbt_model_has_its_own_step(dags: DagBag) -> None:
     assert staging in dag.get_task(final).upstream_task_ids
     snapshot = next(t for t in dag.task_ids if "snp_pms__guests" in t)
     assert any("stg_pms__guests" in t for t in dag.get_task(snapshot).upstream_task_ids)
-    assert dag.get_task("check_freshness").upstream_task_ids == {final, snapshot}
+    # The last check waits for everything that nothing else waits for.
+    last = {t.task_id for t in dag.tasks if t.downstream_task_ids == {"check_freshness"}}
+    assert final in last
+    assert last == dag.get_task("check_freshness").upstream_task_ids
+    guests = next(t for t in dag.task_ids if "dim_guests" in t)
+    assert snapshot in dag.get_task(guests).upstream_task_ids
 
 
 def test_transform_starts_when_rates_arrive(dags: DagBag) -> None:
     updated = {asset.name for asset in dags.dags["ingest_frankfurter"].get_task("validate").outlets}
     condition = dags.dags["transform_dbt"].timetable.asset_condition
     assert {asset.name for asset in condition.objects} == updated
+
+
+def test_an_old_campaign_list_is_never_sent(dags: DagBag) -> None:
+    """Someone may have withdrawn their consent since, so missed weeks are not caught up."""
+    assert not dags.dags["export_campaigns"].catchup
 
 
 def test_front_desk_run_covers_one_hour(dags: DagBag) -> None:

@@ -1,0 +1,7 @@
+hotel_code,hotel_name,region,latitude,longitude,bank_holidays
+EDI,Acme Edinburgh,Scotland,55.9533,-3.1883,scotland
+YRK,Acme York,Yorkshire and the Humber,53.96,-1.0873,england_and_wales
+WIN,Acme Windermere,North West,54.3807,-2.9068,england_and_wales
+BTH,Acme Bath,South West,51.3811,-2.359,england_and_wales
+BTN,Acme Brighton,South East,50.8225,-0.1372,england_and_wales
+CDF,Acme Cardiff,Wales,51.4816,-3.1791,england_and_wales

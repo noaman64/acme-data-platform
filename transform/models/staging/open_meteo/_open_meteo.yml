@@ -1,0 +1,55 @@
+version: 2
+
+sources:
+  - name: open_meteo
+    description: Daily weather at each hotel, from Open-Meteo.com (CC BY 4.0).
+    # GitHub's temporary tables are built from prod's raw data.
+    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    schema: open_meteo
+    tables:
+      - name: daily_weather
+        description: Each day's weather. Recent days are collected again, because they are corrected later.
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 2, period: day}
+            error_after: {count: 4, period: day}
+
+models:
+  - name: stg_open_meteo__daily_weather
+    description: The newest version of each day's weather. One row per hotel per day.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [hotel_code, weather_date]
+    columns:
+      - name: hotel_code
+        description: The hotel.
+        data_tests: [not_null]
+      - name: weather_date
+        description: The day, in UK time.
+        data_tests: [not_null]
+      - name: weather_code
+        description: The World Meteorological Organization's code for the day's main weather.
+        data_tests: [not_null]
+      - name: max_temperature_c
+        description: Highest temperature, in Celsius.
+        data_tests: [not_null]
+      - name: min_temperature_c
+        description: Lowest temperature, in Celsius.
+        data_tests: [not_null]
+      - name: rain_and_snow_mm
+        description: Rain and melted snow, in millimetres.
+        data_tests: [not_null]
+      - name: snow_cm
+        description: Snowfall, in centimetres.
+        data_tests: [not_null]
+      - name: sunshine_hours
+        description: Hours of sunshine.
+        data_tests: [not_null]
+      - name: max_wind_kmh
+        description: Strongest wind, in kilometres an hour.
+        data_tests: [not_null]
+      - name: loaded_at
+        description: When the row was loaded into the warehouse.
+        data_tests: [not_null]

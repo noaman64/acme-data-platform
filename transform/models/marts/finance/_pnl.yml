@@ -1,0 +1,273 @@
+version: 2
+
+models:
+  - name: fct_shifts
+    description: Shifts that are over, with their cost. One row per shift.
+    config:
+      contract: {enforced: true}
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "cost >= 0"
+    columns:
+      - name: shift_id
+        data_type: varchar
+        description: The shift's ID.
+        data_tests: [not_null, unique]
+      - name: employee_id
+        data_type: varchar
+        description: Who should have worked it.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_employees')
+                field: employee_id
+              config:
+                severity: warn
+      - name: hotel_code
+        data_type: varchar
+        description: The hotel.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hotels')
+                field: hotel_code
+              config:
+                severity: warn
+      - name: department
+        data_type: varchar
+        description: Their team.
+        data_tests: [not_null]
+      - name: shift_date
+        data_type: date
+        description: The UK date it started.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+              config:
+                severity: warn
+      - name: is_missed
+        data_type: boolean
+        description: Nobody came, so it cost nothing.
+        data_tests: [not_null]
+      - name: forgot_to_clock_out
+        data_type: boolean
+        description: They are paid until the shift was due to end.
+        data_tests: [not_null]
+      - name: hours_planned
+        data_type: decimal(8,2)
+        description: Length of the shift.
+        data_tests: [not_null]
+      - name: hours_worked
+        data_type: decimal(8,2)
+        description: Hours to pay for.
+        data_tests: [not_null]
+      - name: cost
+        data_type: decimal(12,2)
+        description: The cost in pounds.
+        data_tests: [not_null]
+
+  - name: fct_invoice_lines
+    description: What the hotels bought, in pounds. One row per line on a supplier's invoice.
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: invoice_line_id
+        data_type: integer
+        description: The line's ID.
+        data_tests: [not_null, unique]
+      - name: invoice_id
+        data_type: integer
+        description: The invoice.
+        data_tests: [not_null]
+      - name: invoice_number
+        data_type: varchar
+        description: The supplier's own number.
+        data_tests: [not_null]
+      - name: order_id
+        data_type: integer
+        description: The order it is for.
+        data_tests: [not_null]
+      - name: hotel_code
+        data_type: varchar
+        description: The hotel.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hotels')
+                field: hotel_code
+              config:
+                severity: warn
+      - name: supplier_code
+        data_type: varchar
+        description: The supplier.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_suppliers')
+                field: supplier_code
+              config:
+                severity: warn
+      - name: invoiced_on
+        data_type: date
+        description: The date on the invoice.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+              config:
+                severity: warn
+      - name: invoice_status
+        data_type: varchar
+        description: Where the invoice has got to.
+        data_tests: [not_null]
+      - name: item_name
+        data_type: varchar
+        description: What was bought.
+        data_tests: [not_null]
+      - name: unit
+        data_type: varchar
+        description: What the quantity is measured in.
+        data_tests: [not_null]
+      - name: quantity
+        data_type: decimal(12,3)
+        description: How much.
+        data_tests: [not_null]
+      - name: currency
+        data_type: varchar
+        description: The invoice's currency.
+        data_tests: [not_null]
+      - name: amount_in_currency
+        data_type: decimal(12,2)
+        description: The line's total, in that currency.
+        data_tests: [not_null]
+      - name: amount_gbp
+        data_type: decimal(12,2)
+        description: The line's total in pounds, at that day's rate.
+        data_tests: [not_null]
+      - name: agreed_amount_gbp
+        data_type: decimal(12,2)
+        description: What it should have cost at the agreed price.
+        data_tests: [not_null]
+      - name: overcharged_gbp
+        data_type: decimal(12,2)
+        description: The difference. Can be a penny out, from rounding.
+        data_tests: [not_null]
+
+  - name: fct_daily_hotel_pnl
+    description: Each hotel's sales, costs and main measures for each day. Prices are as charged, so they include VAT. One row per hotel per business date.
+    config:
+      contract: {enforced: true}
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [hotel_code, business_date]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "rooms_sold <= rooms_available"
+    columns:
+      - name: hotel_code
+        data_type: varchar
+        description: The hotel.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hotels')
+                field: hotel_code
+              config:
+                severity: warn
+      - name: business_date
+        data_type: date
+        description: The hotel's day. Days that are not over are left out.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+              config:
+                severity: warn
+      - name: is_bank_holiday
+        data_type: boolean
+        description: Whether it was a bank holiday where the hotel is.
+        data_tests: [not_null]
+      - name: room_revenue
+        data_type: decimal(12,2)
+        description: Rooms, without the meals in packages.
+        data_tests: [not_null]
+      - name: package_food_revenue
+        data_type: decimal(12,2)
+        description: Meals sold as part of a package.
+        data_tests: [not_null]
+      - name: outlet_revenue
+        data_type: decimal(12,2)
+        description: Restaurant and bar sales, without tips.
+        data_tests: [not_null]
+      - name: fee_revenue
+        data_type: decimal(12,2)
+        description: Fees for cancelling late or not arriving.
+        data_tests: [not_null]
+      - name: total_revenue
+        data_type: decimal(12,2)
+        description: All of the above.
+        data_tests: [not_null]
+      - name: labour_cost
+        data_type: decimal(12,2)
+        description: Pay for the hours worked.
+        data_tests: [not_null]
+      - name: purchasing_cost
+        data_type: decimal(12,2)
+        description: Suppliers' invoices dated that day. They come in bursts, so compare weeks or months.
+        data_tests: [not_null]
+      - name: operating_profit
+        data_type: decimal(12,2)
+        description: Sales minus pay and purchases. Leaves out rent, energy and other costs that we don't collect.
+        data_tests: [not_null]
+      - name: rooms_available
+        data_type: integer
+        description: How many rooms the hotel has.
+        data_tests: [not_null]
+      - name: rooms_sold
+        data_type: integer
+        description: How many were occupied.
+        data_tests: [not_null]
+      - name: occupancy_percent
+        data_type: decimal(12,2)
+        description: The share of rooms that were occupied.
+        data_tests: [not_null]
+      - name: average_daily_rate
+        data_type: decimal(12,2)
+        description: Room revenue for each room sold, often called ADR.
+      - name: revpar
+        data_type: decimal(12,2)
+        description: Room revenue for each room the hotel has, sold or not.
+        data_tests: [not_null]
+      - name: covers
+        data_type: integer
+        description: How many people the restaurants and bars served.
+        data_tests: [not_null]
+      - name: spend_per_cover
+        data_type: decimal(12,2)
+        description: Restaurant and bar sales for each person served.
+      - name: labour_cost_percent
+        data_type: decimal(12,2)
+        description: Pay as a share of total sales.
+      - name: max_temperature_c
+        data_type: decimal(5,1)
+        description: The day's highest temperature.
+      - name: rain_and_snow_mm
+        data_type: decimal(7,2)
+        description: Rain and melted snow.
+      - name: sunshine_hours
+        data_type: decimal(4,1)
+        description: Hours of sunshine.

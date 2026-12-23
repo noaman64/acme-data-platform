@@ -1,0 +1,36 @@
+# SQL style, checked by "make lint-sql". The reasons are in docs/standards/dbt-sql.md.
+[sqlfluff]
+templater = dbt
+dialect = duckdb
+max_line_length = 100
+# RF04 forbids names such as "status" and "region", which are clear and safe here.
+# ST06 wants simple columns first. We put related columns together instead.
+# ST07 wants USING in joins, which hides which table a column comes from.
+exclude_rules = RF04, ST06, ST07
+
+[sqlfluff:templater:dbt]
+project_dir = .
+profiles_dir = .
+target = local
+
+[sqlfluff:indentation]
+indented_joins = false
+indented_on_contents = true
+template_blocks_indent = false
+
+[sqlfluff:layout:type:comma]
+line_position = trailing
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+[sqlfluff:rules:capitalisation.types]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:ambiguous.column_references]
+group_by_and_order_by_style = consistent

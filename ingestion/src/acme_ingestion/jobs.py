@@ -13,8 +13,10 @@ from typing import Any
 import boto3
 import duckdb
 import psycopg
+import pyarrow as pa
 from acme_reference import load_reference
 
+from acme_ingestion import exports
 from acme_ingestion.core.manifest import Manifest, make_run_id
 from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifest
 from acme_ingestion.core.settings import Settings
@@ -227,6 +229,26 @@ def load_together(manifests: Sequence[str], motherduck_token: str) -> int:
     return rows
 
 
+def copy_truth(login: Mapping[str, Any], motherduck_token: str) -> int:
+    """Copy the simulator's true answers to dev, to mark the guest matching with.
+
+    Not a real source: no real company has this, so it skips S3 and is replaced each time.
+    """
+    with psycopg.connect(**login) as source:
+        rows = source.execute(
+            "SELECT source_system, source_id, person_id::text FROM person_records"
+        ).fetchall()
+    systems, ids, people = zip(*rows, strict=True)
+    answers = pa.table({"source_system": systems, "source_id": ids, "person_id": people})
+    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
+        connection.register("answers", answers)
+        connection.execute("CREATE SCHEMA IF NOT EXISTS raw_dev.truth")
+        connection.execute(
+            "CREATE OR REPLACE TABLE raw_dev.truth.person_records AS SELECT * FROM answers"
+        )
+    return len(rows)
+
+
 def read_manifests(s3: Any, bucket: str, keys: Sequence[str]) -> dict[str, Manifest]:
     with ThreadPoolExecutor(8) as pool:
         return dict(zip(keys, pool.map(lambda k: read_manifest(s3, bucket, k), keys), strict=True))
@@ -268,6 +290,17 @@ def validate(manifests: Iterable[str], motherduck_token: str) -> None:
         loader = DuckDBLoader(connection, f"raw_{settings.acme_env}", s3, bucket)
         for key in manifests:
             loader.check_batch(read_manifest(s3, bucket, key))
+
+
+def export(name: str, day: date, motherduck_token: str) -> int:
+    """Save a list from the warehouse as a file in S3. Returns the number of rows."""
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    bucket = read_setting(settings, "artifacts_bucket")
+    with duckdb.connect("md:", config={"motherduck_token": motherduck_token}) as connection:
+        rows = exports.export(connection, f"analytics_{settings.acme_env}", s3, bucket, name, day)
+    log.info("exported %s", name, extra={"rows": rows})
+    return rows
 
 
 def save_dbt_results(folder: Path, name: str) -> list[str]:

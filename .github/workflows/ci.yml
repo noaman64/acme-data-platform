@@ -1,19 +1,66 @@
 # Runs the checks and tests on GitHub for every pull request.
+# Only the parts that a pull request could affect are checked, which saves a lot of waiting.
 name: ci
 
 on:
   pull_request:
 
-# This job may read the code, and nothing else.
+# These jobs may read the code, and nothing else.
 permissions:
   contents: read
 
+# A new push makes the checks on the last one pointless, so stop them.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  checks:
+  # Works out which parts of the project the pull request could affect.
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    outputs:
+      python: ${{ steps.find.outputs.python }}
+      databases: ${{ steps.find.outputs.databases }}
+      dbt: ${{ steps.find.outputs.dbt }}
+      airflow: ${{ steps.find.outputs.airflow }}
+      lambda: ${{ steps.find.outputs.lambda }}
+      cdc: ${{ steps.find.outputs.cdc }}
     steps:
-      # The long codes fix each action to one exact version that can't be changed.
+      # GitHub gives us main with the pull request merged into it, so comparing that with
+      # the commit before it shows what the pull request changes.
+      - name: Download the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Find what changed
+        id: find
+        run: |
+          git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/files"
+          cat "$RUNNER_TEMP/files"
+          # The start of each path that a part depends on. Changes to the first line's files
+          # could affect anything, so they check everything.
+          everything='\.github/workflows/ci\.yml|Makefile|pyproject\.toml|uv\.lock|\.python-version'
+          part() {
+            if grep -qE "^($everything|$2)" "$RUNNER_TEMP/files"; then found=true; else found=false; fi
+            echo "$1: $found"
+            echo "$1=$found" >> "$GITHUB_OUTPUT"
+          }
+          part python 'bi/|ingestion/|orchestration/|scripts/|services/|transform/|\.pre-commit'
+          part databases 'ingestion/|services/|scripts/source_dbs'
+          part dbt 'transform/'
+          part airflow 'ingestion/|orchestration/|services/reference/|transform/|\.dockerignore'
+          part lambda 'ingestion/|scripts/(build|test)_lambda|services/reference/'
+          part cdc 'ingestion/|services/(cdc|source_dbs|reference|simulator)/|scripts/(cdc|source_dbs)'
+
+  python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
       - name: Download the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,17 +80,68 @@ jobs:
       - name: Run the tests
         run: make test
 
+  databases:
+    needs: changes
+    if: needs.changes.outputs.databases == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+
       - name: Test the source databases
         run: make test-sources
+
+  dbt:
+    needs: changes
+    if: needs.changes.outputs.dbt == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
 
       - name: Check the dbt project
         run: make dbt-check
 
-      # Builds the Airflow image first, so this takes a few minutes.
+      - name: Check the style of the SQL
+        run: make lint-sql
+
+      - name: Check the dbt project against dbt's advice
+        run: make dbt-review
+
+  # Builds the Airflow image first, so this takes a few minutes.
+  airflow:
+    needs: changes
+    if: needs.changes.outputs.airflow == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Test the Airflow pipelines
         run: make test-dags
 
   lambda:
+    needs: changes
+    if: needs.changes.outputs.lambda == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -60,8 +158,9 @@ jobs:
       - name: Test the Lambda function
         run: make test-lambda
 
-  # Runs beside the other checks, because downloading Debezium takes a while.
   cdc:
+    needs: changes
+    if: needs.changes.outputs.cdc == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -77,3 +176,41 @@ jobs:
 
       - name: Test change data capture
         run: make test-cdc
+
+  # Always runs, because a password can be left in any file.
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download the code and its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Fixed to one exact copy by its fingerprint (v8.30.1, the same as in pre-commit).
+      - name: Look for passwords and keys
+        run: >
+          docker run --rm -v "$PWD:/code:ro"
+          ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /code --redact --no-banner
+
+      - name: Look for new packages with known security problems
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  # The one result that must pass before merging. Parts that didn't change are skipped.
+  checks:
+    if: always()
+    needs: [changes, python, databases, dbt, airflow, lambda, cdc, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Stop if anything failed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+          ALWAYS: ${{ needs.changes.result }} ${{ needs.security.result }}
+        run: |
+          echo "$RESULTS"
+          [ "$ALWAYS" = "success success" ] && ! grep -qE 'failure|cancelled' <<<"$RESULTS"

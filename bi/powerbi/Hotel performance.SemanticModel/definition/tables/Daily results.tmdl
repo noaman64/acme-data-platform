@@ -1,0 +1,157 @@
+/// Each hotel's sales, costs and rooms for each day.
+table 'Daily results'
+
+	/// All sales.
+	measure 'Total revenue' = SUM('Daily results'[total_revenue])
+		formatString: £#,##0
+
+	/// Room sales, without the meals in packages.
+	measure 'Room revenue' = SUM('Daily results'[room_revenue])
+		formatString: £#,##0
+
+	/// The meals in packages.
+	measure 'Package food revenue' = SUM('Daily results'[package_food_revenue])
+		formatString: £#,##0
+
+	/// Restaurant and bar sales.
+	measure 'Restaurant and bar revenue' = SUM('Daily results'[outlet_revenue])
+		formatString: £#,##0
+
+	/// Cancellation fees and similar charges.
+	measure 'Fee revenue' = SUM('Daily results'[fee_revenue])
+		formatString: £#,##0
+
+	/// Pay for the hours worked.
+	measure 'Labour cost' = SUM('Daily results'[labour_cost])
+		formatString: £#,##0
+
+	/// Suppliers' invoices.
+	measure 'Purchasing cost' = SUM('Daily results'[purchasing_cost])
+		formatString: £#,##0
+
+	/// Sales minus pay and purchases.
+	measure 'Operating profit' = SUM('Daily results'[operating_profit])
+		formatString: £#,##0
+
+	/// Rooms occupied as a share of all rooms.
+	measure Occupancy = DIVIDE(SUM('Daily results'[rooms_sold]), SUM('Daily results'[rooms_available]))
+		formatString: 0.0%
+
+	/// Room sales for each room occupied.
+	measure 'Average daily rate' = DIVIDE(SUM('Daily results'[room_revenue]), SUM('Daily results'[rooms_sold]))
+		formatString: £#,##0.00
+
+	/// Revenue per available room: room sales for each room the hotel has.
+	measure RevPAR = DIVIDE(SUM('Daily results'[room_revenue]), SUM('Daily results'[rooms_available]))
+		formatString: £#,##0.00
+
+	/// Pay as a share of all sales.
+	measure 'Labour cost share' = DIVIDE(SUM('Daily results'[labour_cost]), SUM('Daily results'[total_revenue]))
+		formatString: 0.0%
+
+	/// Restaurant and bar sales for each person served.
+	measure 'Spend per cover' = DIVIDE(SUM('Daily results'[outlet_revenue]), SUM('Daily results'[covers]))
+		formatString: £#,##0.00
+
+	column hotel_code
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: hotel_code
+
+	column business_date
+		dataType: dateTime
+		formatString: d mmm yyyy
+		isHidden
+		summarizeBy: none
+		sourceColumn: business_date
+
+	column room_revenue
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: room_revenue
+
+	column package_food_revenue
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: package_food_revenue
+
+	column outlet_revenue
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: outlet_revenue
+
+	column fee_revenue
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: fee_revenue
+
+	column total_revenue
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: total_revenue
+
+	column labour_cost
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: labour_cost
+
+	column purchasing_cost
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: purchasing_cost
+
+	column operating_profit
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: operating_profit
+
+	column rooms_available
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: rooms_available
+
+	column rooms_sold
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: rooms_sold
+
+	column covers
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: covers
+
+	partition 'Daily results' = m
+		mode: import
+		source =
+				let
+					Source = PostgreSQL.Database(Server, Database, [CreateNavigationProperties = false]),
+					Rows = Source{[Schema = "marts", Item = "fct_daily_hotel_pnl"]}[Data],
+					Columns = Table.SelectColumns(Rows, {
+						"hotel_code",
+						"business_date",
+						"room_revenue",
+						"package_food_revenue",
+						"outlet_revenue",
+						"fee_revenue",
+						"total_revenue",
+						"labour_cost",
+						"purchasing_cost",
+						"operating_profit",
+						"rooms_available",
+						"rooms_sold",
+						"covers"
+					})
+				in
+					Columns
