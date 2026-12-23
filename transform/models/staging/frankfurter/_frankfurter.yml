@@ -4,7 +4,7 @@ sources:
   - name: frankfurter
     description: Daily exchange rates from the European Central Bank, collected from Frankfurter.
     # GitHub's temporary tables are built from prod's raw data.
-    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    database: "raw_{{ 'dev' if target.name == 'ci' else target.name }}"
     schema: frankfurter
     tables:
       - name: rates

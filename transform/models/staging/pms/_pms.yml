@@ -4,7 +4,7 @@ sources:
   - name: pms
     description: The front desk's system, copied every hour. The raw tables can hold a row more than once.
     # GitHub's temporary tables are built from prod's raw data.
-    database: "raw_{{ 'prod' if target.name == 'ci' else target.name }}"
+    database: "raw_{{ 'dev' if target.name == 'ci' else target.name }}"
     schema: pms
     tables:
       - name: guests
