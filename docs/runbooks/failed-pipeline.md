@@ -21,7 +21,10 @@ A step has used up all its tries. The steps after it did not run, so the tables 
 | `Debezium has been silent` or `LostChangesError` | [Booking changes are behind](booking-changes-behind.md) |
 | A web service did not answer | Wait until it works again. For the pretend companies, check with `docker ps` that `acme-sources-mock-apis-1` is running, and start it with `make apis-up` |
 | The front desk database can't be reached | Start it with `make sources-up` |
+| `not permitted to log in`, or `password authentication failed` | The source no longer accepts our login. Ask its owner whether the user was switched off or its password changed. A new password goes in AWS, under `/acme-dp/dev/airflow/connections/` |
+| `columns but ... values were supplied` | A table has columns that the running code doesn't know. Move Airflow to the newer version |
 | Too many records were rejected | Look at them in `quarantine/` in the lake bucket. Each one has its reasons, and they are kept for 30 days |
+| `till_bills_are_never_negative` failed | The tills sent bad bills. Ask the hotel to send that day's file again, corrected |
 | A dbt test failed | The log names the test. Find the bad rows, then fix the model or the source |
 | MotherDuck refused the token | [Replace the MotherDuck token](replace-motherduck-token.md) |
 | AWS refused the login | [Replace the Airflow access key](replace-airflow-key.md) |
