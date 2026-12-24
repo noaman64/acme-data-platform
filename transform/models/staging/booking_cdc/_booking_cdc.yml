@@ -39,6 +39,14 @@ sources:
 models:
   - name: stg_booking__accounts
     description: Accounts as they are now, without deleted ones. One row per account.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_booking__accounts
+          arguments:
+            columns:
+              - created_at
+              - updated_at
+              - loaded_at
     columns:
       - name: account_id
         description: The account's ID.
@@ -70,24 +78,32 @@ models:
             contains_pii: true
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
       - name: loaded_at
         description: When the row was loaded into the warehouse.
-        data_tests: [not_null]
 
   - name: stg_booking__accounts_history
     description: Every change to accounts since we started listening. One row per change.
     data_tests:
+      - never_empty:
+          name: never_empty_stg_booking__accounts_history
+          arguments:
+            columns:
+              - account_id
+              - created_at
+              - updated_at
+              - operation
+              - is_delete
+              - log_position
+              - changed_at
+              - loaded_at
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [account_id, log_position]
     columns:
       - name: account_id
         description: The account's ID.
-        data_tests: [not_null]
       - name: email
         description: In lower case. May be missing or mistyped.
         config:
@@ -115,63 +131,70 @@ models:
             contains_pii: true
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
       - name: operation
         description: What happened. c is created, u updated, d deleted, and r read by a full copy.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [c, u, d, r]
       - name: is_delete
         description: Whether this change deleted the row. The other columns then show it as it was.
-        data_tests: [not_null]
       - name: log_position
         description: The change's place in the database's log. Sort by this to put changes in order.
-        data_tests: [not_null]
       - name: changed_at
         description: When the change was saved in the booking platform.
-        data_tests: [not_null]
       - name: loaded_at
         description: When the row was loaded into the warehouse.
-        data_tests: [not_null]
 
   - name: stg_booking__bookings
     description: Bookings as they are now, without deleted ones. One row per booking.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_booking__bookings
+          arguments:
+            columns:
+              - booking_ref
+              - account_id
+              - hotel_code
+              - status
+              - channel
+              - package_code
+              - arrival_date
+              - departure_date
+              - adults
+              - children
+              - total_amount
+              - currency
+              - booked_at
+              - updated_at
+              - loaded_at
     columns:
       - name: booking_id
         description: The booking's ID.
         data_tests: [not_null, unique]
       - name: booking_ref
         description: The short reference the guest is given. The front desk stores it too.
-        data_tests: [not_null]
       - name: account_id
         description: The account that made the booking.
-        data_tests: [not_null]
       - name: hotel_code
         description: The hotel.
-        data_tests: [not_null]
       - name: status
         description: Where the booking has got to.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [pending, confirmed, cancelled]
       - name: channel
         description: How it was booked.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [web, app, phone]
       - name: package_code
         description: RO is room only, BB adds breakfast, and DBB adds breakfast and dinner.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [RO, BB, DBB]
@@ -179,23 +202,17 @@ models:
         description: Shared by bookings that were made together.
       - name: arrival_date
         description: The first night.
-        data_tests: [not_null]
       - name: departure_date
         description: The day they leave, which is not a night.
-        data_tests: [not_null]
       - name: adults
         description: Number of adults.
-        data_tests: [not_null]
       - name: children
         description: Number of children.
-        data_tests: [not_null]
       - name: total_amount
         description: The whole price, including meals in the package.
-        data_tests: [not_null]
       - name: currency
         description: The price's currency.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [GBP]
@@ -205,51 +222,65 @@ models:
         description: What was charged for cancelling, if anything.
       - name: booked_at
         description: When the booking was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
       - name: loaded_at
         description: When the row was loaded into the warehouse.
-        data_tests: [not_null]
 
   - name: stg_booking__bookings_history
     description: Every change to bookings since we started listening. One row per change.
     data_tests:
+      - never_empty:
+          name: never_empty_stg_booking__bookings_history
+          arguments:
+            columns:
+              - booking_id
+              - booking_ref
+              - account_id
+              - hotel_code
+              - status
+              - channel
+              - package_code
+              - arrival_date
+              - departure_date
+              - adults
+              - children
+              - total_amount
+              - currency
+              - booked_at
+              - updated_at
+              - operation
+              - is_delete
+              - log_position
+              - changed_at
+              - loaded_at
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [booking_id, log_position]
     columns:
       - name: booking_id
         description: The booking's ID.
-        data_tests: [not_null]
       - name: booking_ref
         description: The short reference the guest is given. The front desk stores it too.
-        data_tests: [not_null]
       - name: account_id
         description: The account that made the booking.
-        data_tests: [not_null]
       - name: hotel_code
         description: The hotel.
-        data_tests: [not_null]
       - name: status
         description: Where the booking has got to.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [pending, confirmed, cancelled]
       - name: channel
         description: How it was booked.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [web, app, phone]
       - name: package_code
         description: RO is room only, BB adds breakfast, and DBB adds breakfast and dinner.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [RO, BB, DBB]
@@ -257,23 +288,17 @@ models:
         description: Shared by bookings that were made together.
       - name: arrival_date
         description: The first night.
-        data_tests: [not_null]
       - name: departure_date
         description: The day they leave, which is not a night.
-        data_tests: [not_null]
       - name: adults
         description: Number of adults.
-        data_tests: [not_null]
       - name: children
         description: Number of children.
-        data_tests: [not_null]
       - name: total_amount
         description: The whole price, including meals in the package.
-        data_tests: [not_null]
       - name: currency
         description: The price's currency.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [GBP]
@@ -283,228 +308,239 @@ models:
         description: What was charged for cancelling, if anything.
       - name: booked_at
         description: When the booking was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
       - name: operation
         description: What happened. c is created, u updated, d deleted, and r read by a full copy.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [c, u, d, r]
       - name: is_delete
         description: Whether this change deleted the row. The other columns then show it as it was.
-        data_tests: [not_null]
       - name: log_position
         description: The change's place in the database's log. Sort by this to put changes in order.
-        data_tests: [not_null]
       - name: changed_at
         description: When the change was saved in the booking platform.
-        data_tests: [not_null]
       - name: loaded_at
         description: When the row was loaded into the warehouse.
-        data_tests: [not_null]
 
   - name: stg_booking__booking_lines
     description: Booking lines as they are now, without deleted ones. One row per booking line.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_booking__booking_lines
+          arguments:
+            columns:
+              - booking_id
+              - room_type
+              - rooms
+              - nights
+              - nightly_price
+              - line_amount
+              - created_at
+              - updated_at
+              - loaded_at
     columns:
       - name: booking_line_id
         description: The line's ID.
         data_tests: [not_null, unique]
       - name: booking_id
         description: The booking it belongs to.
-        data_tests: [not_null]
       - name: room_type
         description: The type of room.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [standard, superior, suite]
       - name: rooms
         description: How many of these rooms.
-        data_tests: [not_null]
       - name: nights
         description: How many nights.
-        data_tests: [not_null]
       - name: nightly_price
         description: The price per room per night, including meals in the package.
-        data_tests: [not_null]
       - name: line_amount
         description: Rooms times nights times the nightly price.
-        data_tests: [not_null]
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
       - name: loaded_at
         description: When the row was loaded into the warehouse.
-        data_tests: [not_null]
 
   - name: stg_booking__booking_lines_history
     description: Every change to booking lines since we started listening. One row per change.
     data_tests:
+      - never_empty:
+          name: never_empty_stg_booking__booking_lines_history
+          arguments:
+            columns:
+              - booking_line_id
+              - booking_id
+              - room_type
+              - rooms
+              - nights
+              - nightly_price
+              - line_amount
+              - created_at
+              - updated_at
+              - operation
+              - is_delete
+              - log_position
+              - changed_at
+              - loaded_at
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [booking_line_id, log_position]
     columns:
       - name: booking_line_id
         description: The line's ID.
-        data_tests: [not_null]
       - name: booking_id
         description: The booking it belongs to.
-        data_tests: [not_null]
       - name: room_type
         description: The type of room.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [standard, superior, suite]
       - name: rooms
         description: How many of these rooms.
-        data_tests: [not_null]
       - name: nights
         description: How many nights.
-        data_tests: [not_null]
       - name: nightly_price
         description: The price per room per night, including meals in the package.
-        data_tests: [not_null]
       - name: line_amount
         description: Rooms times nights times the nightly price.
-        data_tests: [not_null]
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
       - name: operation
         description: What happened. c is created, u updated, d deleted, and r read by a full copy.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [c, u, d, r]
       - name: is_delete
         description: Whether this change deleted the row. The other columns then show it as it was.
-        data_tests: [not_null]
       - name: log_position
         description: The change's place in the database's log. Sort by this to put changes in order.
-        data_tests: [not_null]
       - name: changed_at
         description: When the change was saved in the booking platform.
-        data_tests: [not_null]
       - name: loaded_at
         description: When the row was loaded into the warehouse.
-        data_tests: [not_null]
 
   - name: stg_booking__payments
     description: Payments as they are now, without deleted ones. One row per payment.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_booking__payments
+          arguments:
+            columns:
+              - booking_id
+              - payment_kind
+              - payment_method
+              - status
+              - amount
+              - created_at
+              - updated_at
+              - loaded_at
     columns:
       - name: payment_id
         description: The payment's ID.
         data_tests: [not_null, unique]
       - name: booking_id
         description: The booking it is for.
-        data_tests: [not_null]
       - name: payment_kind
         description: Whether money came in or went back.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [payment, refund]
       - name: payment_method
         description: How it was paid.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [card, paypal, voucher]
       - name: status
         description: Whether it went through.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [pending, completed, failed]
       - name: amount
         description: Always positive, even for a refund.
-        data_tests: [not_null]
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
       - name: loaded_at
         description: When the row was loaded into the warehouse.
-        data_tests: [not_null]
 
   - name: stg_booking__payments_history
     description: Every change to payments since we started listening. One row per change.
     data_tests:
+      - never_empty:
+          name: never_empty_stg_booking__payments_history
+          arguments:
+            columns:
+              - payment_id
+              - booking_id
+              - payment_kind
+              - payment_method
+              - status
+              - amount
+              - created_at
+              - updated_at
+              - operation
+              - is_delete
+              - log_position
+              - changed_at
+              - loaded_at
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [payment_id, log_position]
     columns:
       - name: payment_id
         description: The payment's ID.
-        data_tests: [not_null]
       - name: booking_id
         description: The booking it is for.
-        data_tests: [not_null]
       - name: payment_kind
         description: Whether money came in or went back.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [payment, refund]
       - name: payment_method
         description: How it was paid.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [card, paypal, voucher]
       - name: status
         description: Whether it went through.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [pending, completed, failed]
       - name: amount
         description: Always positive, even for a refund.
-        data_tests: [not_null]
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
       - name: operation
         description: What happened. c is created, u updated, d deleted, and r read by a full copy.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [c, u, d, r]
       - name: is_delete
         description: Whether this change deleted the row. The other columns then show it as it was.
-        data_tests: [not_null]
       - name: log_position
         description: The change's place in the database's log. Sort by this to put changes in order.
-        data_tests: [not_null]
       - name: changed_at
         description: When the change was saved in the booking platform.
-        data_tests: [not_null]
       - name: loaded_at
         description: When the row was loaded into the warehouse.
-        data_tests: [not_null]

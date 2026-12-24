@@ -4,93 +4,102 @@ models:
   - name: int_fx_rates__daily_filled
     description: An exchange rate for every day, using the last published one at weekends and on holidays. One row per currency per day, including pounds.
     data_tests:
+      - never_empty:
+          name: never_empty_int_fx_rates__daily_filled
+          arguments:
+            columns:
+              - rate_date
+              - currency
+              - units_per_gbp
+              - gbp_per_unit
+              - published_on
+              - is_carried_forward
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [rate_date, currency]
     columns:
       - name: rate_date
         description: The day the rate applies to.
-        data_tests: [not_null]
       - name: currency
         description: The currency.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [GBP, EUR, USD]
       - name: units_per_gbp
         description: How much of the currency one pound buys.
-        data_tests: [not_null]
       - name: gbp_per_unit
         description: Multiply an amount by this to turn it into pounds.
-        data_tests: [not_null]
       - name: published_on
         description: The day the rate was really published.
-        data_tests: [not_null]
       - name: is_carried_forward
         description: Whether the rate comes from an earlier day.
-        data_tests: [not_null]
 
   - name: int_procurement__invoice_lines_gbp
     description: Suppliers' invoice lines in pounds, at the rate on the invoice's date, next to the price we agreed. One row per invoice line.
+    data_tests:
+      - never_empty:
+          name: never_empty_int_procurement__invoice_lines_gbp
+          arguments:
+            columns:
+              - invoice_id
+              - invoice_number
+              - order_line_id
+              - order_id
+              - hotel_code
+              - supplier_code
+              - invoiced_on
+              - invoice_status
+              - item_name
+              - unit
+              - quantity
+              - unit_price
+              - agreed_unit_price
+              - currency
+              - amount_in_currency
+              - gbp_per_unit
+              - amount_gbp
+              - agreed_amount_gbp
     columns:
       - name: invoice_line_id
         description: The line's ID.
         data_tests: [not_null, unique]
       - name: invoice_id
         description: The invoice.
-        data_tests: [not_null]
       - name: invoice_number
         description: The supplier's own number.
-        data_tests: [not_null]
       - name: order_line_id
         description: The order line it charges for.
-        data_tests: [not_null]
       - name: order_id
         description: The order.
-        data_tests: [not_null]
       - name: hotel_code
         description: The hotel that ordered.
-        data_tests: [not_null]
       - name: supplier_code
         description: The supplier.
-        data_tests: [not_null]
       - name: invoiced_on
         description: The date on the invoice.
-        data_tests: [not_null]
       - name: invoice_status
         description: Where the invoice has got to.
-        data_tests: [not_null]
       - name: item_name
         description: What was bought.
-        data_tests: [not_null]
       - name: unit
         description: What the quantity is measured in.
-        data_tests: [not_null]
       - name: quantity
         description: How much was charged for.
-        data_tests: [not_null]
       - name: unit_price
         description: The price charged, in the invoice's currency.
-        data_tests: [not_null]
       - name: agreed_unit_price
         description: The price on the order, in the same currency.
-        data_tests: [not_null]
       - name: currency
         description: The invoice's currency.
-        data_tests: [not_null]
       - name: amount_in_currency
         description: The line's total, in the invoice's currency.
-        data_tests: [not_null]
       - name: gbp_per_unit
         description: The exchange rate used.
-        data_tests: [not_null]
       - name: amount_gbp
         description: The line's total in pounds.
-        data_tests: [not_null]
       - name: agreed_amount_gbp
         description: What it should have cost in pounds, at the agreed price.
-        data_tests: [not_null]
 
 unit_tests:
   - name: weekend_uses_fridays_rate

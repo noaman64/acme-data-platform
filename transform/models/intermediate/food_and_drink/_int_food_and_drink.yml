@@ -4,6 +4,19 @@ models:
   - name: int_epos__checks_attributed
     description: Restaurant and bar bills, linked to the guest's hotel bill if they were charged to a room. One row per bill.
     data_tests:
+      - never_empty:
+          name: never_empty_int_epos__checks_attributed
+          arguments:
+            columns:
+              - hotel_code
+              - outlet_code
+              - trading_day
+              - opened_at
+              - closed_at
+              - covers
+              - payment_method
+              - amount
+              - loaded_at
       - dbt_utils.expression_is_true:
           arguments:
             expression: "payment_method != 'room' or stay_no is not null"
@@ -13,25 +26,18 @@ models:
         data_tests: [not_null, unique]
       - name: hotel_code
         description: The hotel.
-        data_tests: [not_null]
       - name: outlet_code
         description: The restaurant or bar.
-        data_tests: [not_null]
       - name: trading_day
         description: The day the sale counts towards.
-        data_tests: [not_null]
       - name: opened_at
         description: When the bill was started.
-        data_tests: [not_null]
       - name: closed_at
         description: When it was paid.
-        data_tests: [not_null]
       - name: covers
         description: How many people.
-        data_tests: [not_null]
       - name: payment_method
         description: How it was paid.
-        data_tests: [not_null]
       - name: loyalty_no
         description: The loyalty card shown, if any.
         config:
@@ -39,7 +45,6 @@ models:
             contains_pii: true
       - name: amount
         description: The total in pounds, without the tip.
-        data_tests: [not_null]
       - name: tip_amount
         description: The tip in pounds. Empty before 22 December 2026.
       - name: folio_no
@@ -50,7 +55,6 @@ models:
         description: The front desk's guest record.
       - name: loaded_at
         description: When its newest line was loaded.
-        data_tests: [not_null]
 
 unit_tests:
   - name: a_drink_after_midnight_belongs_to_the_day_before

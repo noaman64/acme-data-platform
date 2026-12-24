@@ -8,6 +8,14 @@ models:
     config:
       contract: {enforced: true}
     data_tests:
+      - never_empty:
+          name: never_empty_fct_exchange_rates
+          arguments:
+            columns:
+              - rate_date
+              - currency
+              - units_per_gbp
+              - gbp_per_unit
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [rate_date, currency]
@@ -15,19 +23,15 @@ models:
       - name: rate_date
         data_type: date
         description: The day the rate was published for.
-        data_tests: [not_null]
       - name: currency
         data_type: varchar
         description: The foreign currency.
-        data_tests: [not_null]
       - name: units_per_gbp
         data_type: decimal(18,6)
         description: How much of the currency one pound buys.
-        data_tests: [not_null]
       - name: gbp_per_unit
         data_type: decimal(18,6)
         description: What one unit of the currency is worth in pounds. Multiply by this to convert into pounds.
-        data_tests: [not_null]
       - name: change_percent
         data_type: decimal(9,4)
         description: Change in units_per_gbp since the last published rate. Empty for the first one.

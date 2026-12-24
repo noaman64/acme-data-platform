@@ -8,6 +8,20 @@ models:
     description: Every date from 2024 to 2029. One row per day.
     config:
       contract: {enforced: true}
+    data_tests:
+      - never_empty:
+          name: never_empty_dim_date
+          arguments:
+            columns:
+              - year_number
+              - quarter_number
+              - month_number
+              - month_start
+              - week_start
+              - day_of_week
+              - is_weekend
+              - is_bank_holiday_england_and_wales
+              - is_bank_holiday_scotland
     columns:
       - name: date_day
         granularity: day
@@ -17,44 +31,47 @@ models:
       - name: year_number
         data_type: integer
         description: The year.
-        data_tests: [not_null]
       - name: quarter_number
         data_type: integer
         description: The quarter, from 1 to 4.
-        data_tests: [not_null]
       - name: month_number
         data_type: integer
         description: The month, from 1 to 12.
-        data_tests: [not_null]
       - name: month_start
         data_type: date
         description: The first day of its month.
-        data_tests: [not_null]
       - name: week_start
         data_type: date
         description: The Monday of its week.
-        data_tests: [not_null]
       - name: day_of_week
         data_type: integer
         description: From 1 for Monday to 7 for Sunday.
-        data_tests: [not_null]
       - name: is_weekend
         data_type: boolean
         description: Whether it is a Saturday or Sunday.
-        data_tests: [not_null]
       - name: is_bank_holiday_england_and_wales
         data_type: boolean
         description: Whether it is a bank holiday in England and Wales.
-        data_tests: [not_null]
       - name: is_bank_holiday_scotland
         data_type: boolean
         description: Whether it is a bank holiday in Scotland.
-        data_tests: [not_null]
 
   - name: dim_hotels
     description: The hotels. One row per hotel.
     config:
       contract: {enforced: true}
+    data_tests:
+      - never_empty:
+          name: never_empty_dim_hotels
+          arguments:
+            columns:
+              - hotel_name
+              - region
+              - latitude
+              - longitude
+              - bank_holidays
+              - rooms
+              - outlets
     columns:
       - name: hotel_code
         data_type: varchar
@@ -63,40 +80,42 @@ models:
       - name: hotel_name
         data_type: varchar
         description: The hotel's name.
-        data_tests: [not_null]
       - name: region
         data_type: varchar
         description: The part of the UK it is in.
-        data_tests: [not_null]
       - name: latitude
         data_type: decimal(8,4)
         description: Position on the map.
-        data_tests: [not_null]
       - name: longitude
         data_type: decimal(8,4)
         description: Position on the map.
-        data_tests: [not_null]
       - name: bank_holidays
         data_type: varchar
         description: Which list of bank holidays it follows.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [england_and_wales, scotland]
       - name: rooms
         data_type: integer
         description: How many rooms it has.
-        data_tests: [not_null]
       - name: outlets
         data_type: integer
         description: How many restaurants and bars it has.
-        data_tests: [not_null]
 
   - name: dim_outlets
     description: The restaurants and bars. One row per outlet.
     config:
       contract: {enforced: true}
+    data_tests:
+      - never_empty:
+          name: never_empty_dim_outlets
+          arguments:
+            columns:
+              - hotel_code
+              - outlet_name
+              - outlet_kind
+              - has_outdoor_seating
     columns:
       - name: outlet_code
         data_type: varchar
@@ -106,7 +125,6 @@ models:
         data_type: varchar
         description: The hotel it is in.
         data_tests:
-          - not_null
           - relationships:
               arguments:
                 to: ref('dim_hotels')
@@ -116,24 +134,28 @@ models:
       - name: outlet_name
         data_type: varchar
         description: The outlet's name.
-        data_tests: [not_null]
       - name: outlet_kind
         data_type: varchar
         description: What kind of place it is.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [restaurant, bar]
       - name: has_outdoor_seating
         data_type: boolean
         description: Whether it has tables outside.
-        data_tests: [not_null]
 
   - name: dim_room_types
     description: The types of room. One row per type.
     config:
       contract: {enforced: true}
+    data_tests:
+      - never_empty:
+          name: never_empty_dim_room_types
+          arguments:
+            columns:
+              - room_type_name
+              - sort_order
     columns:
       - name: room_type
         data_type: varchar
@@ -142,16 +164,23 @@ models:
       - name: room_type_name
         data_type: varchar
         description: The name to show in reports.
-        data_tests: [not_null]
       - name: sort_order
         data_type: integer
         description: The order to show them in.
-        data_tests: [not_null]
 
   - name: dim_menu_items
     description: Everything the tills have sold. One row per item code.
     config:
       contract: {enforced: true}
+    data_tests:
+      - never_empty:
+          name: never_empty_dim_menu_items
+          arguments:
+            columns:
+              - item_name
+              - item_category
+              - first_sold_on
+              - last_sold_on
     columns:
       - name: item_code
         data_type: varchar
@@ -160,28 +189,32 @@ models:
       - name: item_name
         data_type: varchar
         description: Its newest name.
-        data_tests: [not_null]
       - name: item_category
         data_type: varchar
         description: Food, drink or other.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [food, drink, other]
       - name: first_sold_on
         data_type: date
         description: The first day it was sold.
-        data_tests: [not_null]
       - name: last_sold_on
         data_type: date
         description: The last day it was sold.
-        data_tests: [not_null]
 
   - name: dim_suppliers
     description: The companies the hotels buy from. One row per supplier.
     config:
       contract: {enforced: true}
+    data_tests:
+      - never_empty:
+          name: never_empty_dim_suppliers
+          arguments:
+            columns:
+              - supplier_name
+              - category
+              - currency
     columns:
       - name: supplier_code
         data_type: varchar
@@ -190,20 +223,28 @@ models:
       - name: supplier_name
         data_type: varchar
         description: The supplier's name.
-        data_tests: [not_null]
       - name: category
         data_type: varchar
         description: What they sell.
-        data_tests: [not_null]
       - name: currency
         data_type: varchar
         description: What they invoice in.
-        data_tests: [not_null]
 
   - name: dim_employees
     description: People who work, or have worked, at a hotel. One row per person. Names are hidden outside prod.
     config:
       contract: {enforced: true}
+    data_tests:
+      - never_empty:
+          name: never_empty_dim_employees
+          arguments:
+            columns:
+              - hotel_code
+              - first_name
+              - last_name
+              - department
+              - started_on
+              - is_current
     columns:
       - name: employee_id
         data_type: varchar
@@ -213,7 +254,6 @@ models:
         data_type: varchar
         description: Where they work.
         data_tests:
-          - not_null
           - relationships:
               arguments:
                 to: ref('dim_hotels')
@@ -226,26 +266,21 @@ models:
         config:
           meta:
             contains_pii: true
-        data_tests: [not_null]
       - name: last_name
         data_type: varchar
         description: Last name.
         config:
           meta:
             contains_pii: true
-        data_tests: [not_null]
       - name: department
         data_type: varchar
         description: Their team.
-        data_tests: [not_null]
       - name: started_on
         data_type: date
         description: Their first day.
-        data_tests: [not_null]
       - name: left_on
         data_type: date
         description: Their last day, if they have left.
       - name: is_current
         data_type: boolean
         description: Whether they still work there.
-        data_tests: [not_null]

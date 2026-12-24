@@ -5,6 +5,23 @@ models:
     description: Everything we know about each guest, for personal service and campaigns. One row per person. Personal details are hidden outside prod.
     config:
       contract: {enforced: true}
+    data_tests:
+      - never_empty:
+          name: never_empty_mart_guest_profiles
+          arguments:
+            columns:
+              - home_region
+              - is_loyalty_member
+              - has_marketing_consent
+              - can_be_emailed
+              - online_bookings
+              - cancelled_bookings
+              - stays
+              - nights
+              - room_spend
+              - outlet_spend
+              - total_spend
+              - first_seen_at
     columns:
       - name: guest_id
         data_type: varchar
@@ -31,11 +48,9 @@ models:
       - name: home_region
         data_type: varchar
         description: Where they live now. Unknown if they never stayed.
-        data_tests: [not_null]
       - name: is_loyalty_member
         data_type: boolean
         description: Whether they are in the loyalty scheme.
-        data_tests: [not_null]
       - name: loyalty_tier
         data_type: varchar
         description: Their loyalty level.
@@ -46,39 +61,30 @@ models:
       - name: has_marketing_consent
         data_type: boolean
         description: Whether they agreed to marketing.
-        data_tests: [not_null]
       - name: can_be_emailed
         data_type: boolean
         description: They agreed, and we have an address that works.
-        data_tests: [not_null]
       - name: online_bookings
         data_type: integer
         description: Bookings made online, including cancelled ones.
-        data_tests: [not_null]
       - name: cancelled_bookings
         data_type: integer
         description: How many of those were cancelled.
-        data_tests: [not_null]
       - name: stays
         data_type: integer
         description: Rooms they have stayed in, counting each visit.
-        data_tests: [not_null]
       - name: nights
         data_type: integer
         description: Nights stayed.
-        data_tests: [not_null]
       - name: room_spend
         data_type: decimal(12,2)
         description: Spent on rooms and packages.
-        data_tests: [not_null]
       - name: outlet_spend
         data_type: decimal(12,2)
         description: Spent in restaurants and bars, where we know it was them.
-        data_tests: [not_null]
       - name: total_spend
         data_type: decimal(12,2)
         description: Both together.
-        data_tests: [not_null]
       - name: outlet_spend_per_stay
         data_type: decimal(12,2)
         description: Restaurant and bar spending charged to the room, for each stay.
@@ -101,12 +107,21 @@ models:
       - name: first_seen_at
         data_type: timestamp with time zone
         description: When any system first heard of them.
-        data_tests: [not_null]
 
   - name: mart_lapsed_guests
     description: Guests to invite back. They agreed to marketing, last stayed over a year ago and have nothing booked. One row per guest. Sent to S3 every Monday, so these columns are the file's agreed format.
     config:
       contract: {enforced: true}
+    data_tests:
+      - never_empty:
+          name: never_empty_mart_lapsed_guests
+          arguments:
+            columns:
+              - email
+              - home_region
+              - favourite_hotel
+              - stays
+              - last_stayed_on
     columns:
       - name: guest_id
         data_type: varchar
@@ -121,7 +136,6 @@ models:
       - name: email
         data_type: varchar
         description: Where to write to them.
-        data_tests: [not_null]
         config:
           meta:
             contains_pii: true
@@ -134,22 +148,18 @@ models:
       - name: home_region
         data_type: varchar
         description: Where they live now.
-        data_tests: [not_null]
       - name: loyalty_tier
         data_type: varchar
         description: Their loyalty level. Empty if they are not a member.
       - name: favourite_hotel
         data_type: varchar
         description: The hotel where they stayed the most nights.
-        data_tests: [not_null]
       - name: stays
         data_type: integer
         description: How many times they have stayed.
-        data_tests: [not_null]
       - name: last_stayed_on
         data_type: date
         description: Their most recent night.
-        data_tests: [not_null]
 
 unit_tests:
   - name: only_guests_we_may_invite_back

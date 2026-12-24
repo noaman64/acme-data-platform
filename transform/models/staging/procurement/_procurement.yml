@@ -32,161 +32,191 @@ sources:
 models:
   - name: stg_procurement__suppliers
     description: Companies the hotels buy from. One row per supplier.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_procurement__suppliers
+          arguments:
+            columns:
+              - supplier_name
+              - category
+              - currency
+              - created_at
+              - updated_at
     columns:
       - name: supplier_code
         description: The supplier's code.
         data_tests: [not_null, unique]
       - name: supplier_name
         description: The supplier's name.
-        data_tests: [not_null]
       - name: category
         description: What they sell.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [food, drink]
       - name: currency
         description: What they invoice in.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [GBP, EUR]
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
 
   - name: stg_procurement__purchase_orders
     description: Orders sent to suppliers. One row per order.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_procurement__purchase_orders
+          arguments:
+            columns:
+              - supplier_code
+              - hotel_code
+              - status
+              - ordered_on
+              - created_at
+              - updated_at
     columns:
       - name: order_id
         description: The order's ID.
         data_tests: [not_null, unique]
       - name: supplier_code
         description: The supplier.
-        data_tests: [not_null]
       - name: hotel_code
         description: The hotel that ordered.
-        data_tests: [not_null]
       - name: status
         description: Where the order has got to.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [issued, received, cancelled]
       - name: ordered_on
         description: The day it was ordered.
-        data_tests: [not_null]
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
 
   - name: stg_procurement__purchase_order_lines
     description: Items on each order. One row per item.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_procurement__purchase_order_lines
+          arguments:
+            columns:
+              - order_id
+              - line_no
+              - item_name
+              - unit
+              - quantity
+              - unit_price
     columns:
       - name: order_line_id
         description: The line's ID.
         data_tests: [not_null, unique]
       - name: order_id
         description: The order.
-        data_tests: [not_null]
       - name: line_no
         description: The line's place on the order.
-        data_tests: [not_null]
       - name: item_name
         description: What was ordered.
-        data_tests: [not_null]
       - name: unit
         description: What the quantity is measured in.
-        data_tests: [not_null]
       - name: quantity
         description: How much was ordered.
-        data_tests: [not_null]
       - name: unit_price
         description: The agreed price, in the supplier's currency.
-        data_tests: [not_null]
 
   - name: stg_procurement__deliveries
     description: What really arrived. One row per item delivered.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_procurement__deliveries
+          arguments:
+            columns:
+              - order_line_id
+              - quantity
+              - delivered_on
     columns:
       - name: delivery_id
         description: The delivery's ID.
         data_tests: [not_null, unique]
       - name: order_line_id
         description: The order line it is for.
-        data_tests: [not_null]
       - name: quantity
         description: How much arrived. Sometimes less than was ordered.
-        data_tests: [not_null]
       - name: delivered_on
         description: The day it arrived.
-        data_tests: [not_null]
 
   - name: stg_procurement__invoices
     description: Invoices from suppliers. One row per invoice.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_procurement__invoices
+          arguments:
+            columns:
+              - invoice_number
+              - order_id
+              - status
+              - currency
+              - invoiced_on
+              - total_amount
+              - created_at
+              - updated_at
     columns:
       - name: invoice_id
         description: The invoice's ID.
         data_tests: [not_null, unique]
       - name: invoice_number
         description: The supplier's own number.
-        data_tests: [not_null]
       - name: order_id
         description: The order it is for.
-        data_tests: [not_null]
       - name: status
         description: Where the invoice has got to.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [received, approved, disputed, paid]
       - name: currency
         description: The currency of its amounts.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [GBP, EUR]
       - name: invoiced_on
         description: The date on the invoice.
-        data_tests: [not_null]
       - name: total_amount
         description: The total, in the invoice's currency.
-        data_tests: [not_null]
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
 
   - name: stg_procurement__invoice_lines
     description: Items on each invoice. One row per item.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_procurement__invoice_lines
+          arguments:
+            columns:
+              - invoice_id
+              - order_line_id
+              - quantity
+              - unit_price
+              - amount
     columns:
       - name: invoice_line_id
         description: The line's ID.
         data_tests: [not_null, unique]
       - name: invoice_id
         description: The invoice.
-        data_tests: [not_null]
       - name: order_line_id
         description: The order line it charges for.
-        data_tests: [not_null]
       - name: quantity
         description: How much was charged for.
-        data_tests: [not_null]
       - name: unit_price
         description: The price charged, in the invoice's currency.
-        data_tests: [not_null]
       - name: amount
         description: The line's total, in the invoice's currency.
-        data_tests: [not_null]

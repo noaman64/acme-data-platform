@@ -36,6 +36,7 @@ How we write dbt models here, and why. `make lint-sql` checks the layout of the 
 ## Tests
 
 - Every model has a `unique` and `not_null` test on its ID, or on the columns that together make a row unique.
+- List the other columns that must always be filled under the `never_empty` test. It checks them all with one query, where a `not_null` test on each would need one query per column, and MotherDuck charges at least a second for each.
 - Every table in `marts/` has a contract, which fixes its columns and types.
 - Tricky logic has a unit test with a few made-up rows. Include the case that must not match.
 - Totals that must agree have a test in `tests/`, for example that profit and loss adds up to the facts.

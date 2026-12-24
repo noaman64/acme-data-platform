@@ -34,6 +34,7 @@ Nothing is lost. Data is still collected and saved to S3. Only the warehouse is 
 ## Stop it happening again
 
 - Try changes with `make dbt-local`, not `make dbt-build`.
+- Every query costs at least one second, however small. Prefer one check that reads a table once to many checks that each read it.
 - Don't run a full rebuild on the same day as loading a lot of past data.
 - Find out what used it. This shows which loads had the most rows:
 

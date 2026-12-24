@@ -3,142 +3,156 @@ version: 2
 models:
   - name: int_stays__enriched
     description: Front desk stays, linked to their online booking, with wrong package codes put right. One row per room per visit.
+    data_tests:
+      - never_empty:
+          name: never_empty_int_stays__enriched
+          arguments:
+            columns:
+              - guest_no
+              - is_walk_in
+              - hotel_code
+              - status
+              - room_type
+              - arrival_date
+              - departure_date
+              - adults
+              - children
+              - nightly_rate
+              - nightly_food_amount
+              - created_at
+              - updated_at
     columns:
       - name: stay_no
         description: The stay's number.
         data_tests: [not_null, unique]
       - name: guest_no
         description: The front desk's guest record.
-        data_tests: [not_null]
       - name: booking_id
         description: The online booking. Empty for walk-ins.
       - name: booking_ref
         description: The booking's short reference.
       - name: is_walk_in
         description: Whether they arrived without booking online.
-        data_tests: [not_null]
       - name: hotel_code
         description: The hotel.
-        data_tests: [not_null]
       - name: status
         description: Where the stay has got to.
-        data_tests: [not_null]
       - name: room_type
         description: The type of room.
-        data_tests: [not_null]
       - name: package_code
         description: Which meals are included. Empty for a few walk-ins whose code was mistyped.
       - name: arrival_date
         description: The first night.
-        data_tests: [not_null]
       - name: departure_date
         description: The day they leave.
-        data_tests: [not_null]
       - name: adults
         description: Number of adults.
-        data_tests: [not_null]
       - name: children
         description: Number of children.
-        data_tests: [not_null]
       - name: nightly_rate
         description: The price per night, including meals in the package.
-        data_tests: [not_null]
       - name: nightly_food_amount
         description: The part of the nightly price that is for meals.
-        data_tests: [not_null]
       - name: checked_in_at
         description: When they arrived.
       - name: checked_out_at
         description: When they left.
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When the record last changed.
-        data_tests: [not_null]
 
   - name: int_stays__room_nights
     description: Nights that guests really stayed. One row per occupied room per night.
     data_tests:
+      - never_empty:
+          name: never_empty_int_stays__room_nights
+          arguments:
+            columns:
+              - stay_no
+              - night
+              - hotel_code
+              - guest_no
+              - room_no
+              - room_type
+              - adults
+              - children
+              - room_amount
+              - package_food_amount
+              - total_amount
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [stay_no, night]
     columns:
       - name: stay_no
         description: The stay.
-        data_tests: [not_null]
       - name: night
         description: The night, as the hotel's business date.
-        data_tests: [not_null]
       - name: hotel_code
         description: The hotel.
-        data_tests: [not_null]
       - name: guest_no
         description: The front desk's guest record.
-        data_tests: [not_null]
       - name: booking_id
         description: The online booking. Empty for walk-ins.
       - name: room_no
         description: The room they slept in.
-        data_tests: [not_null]
       - name: room_type
         description: The type of room.
-        data_tests: [not_null]
       - name: package_code
         description: Which meals are included.
       - name: adults
         description: Number of adults.
-        data_tests: [not_null]
       - name: children
         description: Number of children.
-        data_tests: [not_null]
       - name: room_amount
         description: The night's price without meals.
-        data_tests: [not_null]
       - name: package_food_amount
         description: The price of the package's meals.
-        data_tests: [not_null]
       - name: total_amount
         description: The whole price for the night.
-        data_tests: [not_null]
 
   - name: int_folios__charges_classified
     description: Charges on guests' bills, with the purpose of mistyped ones worked out. One row per charge.
+    data_tests:
+      - never_empty:
+          name: never_empty_int_folios__charges_classified
+          arguments:
+            columns:
+              - folio_no
+              - stay_no
+              - hotel_code
+              - guest_no
+              - business_date
+              - charge_type
+              - had_unknown_code
+              - quantity
+              - amount
     columns:
       - name: charge_no
         description: The charge's number.
         data_tests: [not_null, unique]
       - name: folio_no
         description: The bill.
-        data_tests: [not_null]
       - name: stay_no
         description: The stay.
-        data_tests: [not_null]
       - name: hotel_code
         description: The hotel.
-        data_tests: [not_null]
       - name: guest_no
         description: The front desk's guest record.
-        data_tests: [not_null]
       - name: business_date
         description: The hotel's day.
-        data_tests: [not_null]
       - name: charge_type
         description: What it was for.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [room, food and drink, cancellation fee, no show fee]
       - name: had_unknown_code
         description: Whether the front desk's code was wrong.
-        data_tests: [not_null]
       - name: quantity
         description: How many.
-        data_tests: [not_null]
       - name: amount
         description: The amount in pounds.
-        data_tests: [not_null]
       - name: till_check_ref
         description: The restaurant or bar bill, if there is one.
 
