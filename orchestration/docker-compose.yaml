@@ -13,6 +13,9 @@ x-airflow: &airflow
     SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT:-}
     SNOWFLAKE_USER: ${SNOWFLAKE_USER:-}
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    # How many steps can run at once. Airflow keeps that many workers open, even when idle, and
+    # each holds about 150 MB. Its usual 32 used over 3 GB.
+    AIRFLOW__CORE__PARALLELISM: "8"
     AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
