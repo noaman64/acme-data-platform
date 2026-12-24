@@ -50,7 +50,7 @@ Secrets are kept encrypted in AWS Parameter Store under `/acme-dp/<env>/airflow/
 | `ingest_epos` | Every day, loads the till files that have arrived, however late they are |
 | `ingest_open_meteo` | Every day, collects the weather at each hotel, one step per hotel. Weather data by [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0 |
 | `ingest_procurement`, `ingest_workforce`, `ingest_loyalty` | Every day, copy data from the three outside companies' web services |
-| `transform_dbt` | When the till files, the last data of the day, have arrived, builds and tests the dbt tables and records guest history, one step per table |
+| `transform_dbt` | When the till files, the last data of the day, have arrived, builds and tests the dbt tables and records guest history, one step per table. Tests that compare tables with each other run once all are built |
 | `check_freshness_targets` | Every morning, checks that each final table was updated on time, and saves the results |
 | `clean_up` | Every Sunday, deletes Airflow's records of runs over 90 days old, and checks that S3 is deleting old files |
 

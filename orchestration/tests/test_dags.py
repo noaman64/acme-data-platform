@@ -65,12 +65,32 @@ def test_every_dbt_model_has_its_own_step(dags: DagBag) -> None:
     assert staging in dag.get_task(final).upstream_task_ids
     snapshot = next(t for t in dag.task_ids if "snp_pms__guests" in t)
     assert any("stg_pms__guests" in t for t in dag.get_task(snapshot).upstream_task_ids)
-    # The last check waits for everything that nothing else waits for.
-    last = {t.task_id for t in dag.tasks if t.downstream_task_ids == {"check_freshness"}}
+    # Comparing tables waits for everything that nothing else waits for.
+    last = {t.task_id for t in dag.tasks if t.downstream_task_ids == {"compare_tables"}}
     assert final in last
-    assert last == dag.get_task("check_freshness").upstream_task_ids
+    assert last == dag.get_task("compare_tables").upstream_task_ids
+    assert dag.get_task("check_freshness").upstream_task_ids == {"compare_tables"}
     guests = next(t for t in dag.task_ids if "dim_guests" in t)
     assert snapshot in dag.get_task(guests).upstream_task_ids
+
+
+def test_tables_are_only_compared_once_all_are_built(dags: DagBag) -> None:
+    """Comparing a new table with one that is still yesterday's fails for no good reason."""
+    dag = dags.dags["transform_dbt"]
+    compared = set(dag.get_task("compare_tables").select)
+    assert "pnl_adds_up_to_the_facts" in compared
+    assert any(name.startswith("relationships_") for name in compared)
+    assert not any(name.startswith(("unique_", "not_null_")) for name in compared)
+    steps = [t for t in dag.tasks if t.task_id.startswith("build.")]
+    assert steps
+    for step in steps:
+        assert step.env["DBT_INDIRECT_SELECTION"] == "cautious", step.task_id
+
+
+def test_dbt_steps_never_share_a_saved_project(dags: DagBag) -> None:
+    """The saved copy points at the temporary folder of whichever step wrote it."""
+    for step in dags.dags["transform_dbt"].tasks:
+        assert not step.partial_parse, step.task_id
 
 
 def test_transform_starts_when_till_sales_arrive(dags: DagBag) -> None:
@@ -195,6 +215,6 @@ def test_dbt_uses_the_warehouse_that_airflow_is_set_to(monkeypatch: pytest.Monke
         step = bag.dags["transform_dbt"].get_task("check_freshness")
         found[warehouse] = (step.profile_config.profiles_yml_filepath.parent.name, set(step.env))
     assert found == {
-        "motherduck": ("transform", {"MOTHERDUCK_TOKEN"}),
-        "snowflake": ("snowflake", {"SNOWFLAKE_PRIVATE_KEY"}),
+        "motherduck": ("transform", {"MOTHERDUCK_TOKEN", "DBT_INDIRECT_SELECTION"}),
+        "snowflake": ("snowflake", {"SNOWFLAKE_PRIVATE_KEY", "DBT_INDIRECT_SELECTION"}),
     }
