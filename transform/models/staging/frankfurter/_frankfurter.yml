@@ -23,35 +23,39 @@ models:
       meta:
         owner: data-platform
     data_tests:
+      - never_empty:
+          name: never_empty_stg_frankfurter__rates
+          arguments:
+            columns:
+              - rate_date
+              - base_currency
+              - quote_currency
+              - rate
+              - loaded_at
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [rate_date, quote_currency]
     columns:
       - name: rate_date
         description: The day the rate was published for.
-        data_tests: [not_null]
       - name: base_currency
         description: The currency being converted from. Always pounds.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [GBP]
       - name: quote_currency
         description: The currency being converted to.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [EUR, USD]
       - name: rate
         description: How much of the quote currency one pound buys.
         data_tests:
-          - not_null
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0.5
                 max_value: 3
       - name: loaded_at
         description: When the row was loaded into the warehouse.
-        data_tests: [not_null]

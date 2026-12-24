@@ -25,6 +25,15 @@ sources:
 models:
   - name: stg_loyalty__members
     description: Loyalty members, without anyone who has left. One row per member.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_loyalty__members
+          arguments:
+            columns:
+              - tier
+              - has_marketing_consent
+              - consent_changed_at
+              - joined_at
     columns:
       - name: member_no
         description: The number on their loyalty card.
@@ -57,36 +66,38 @@ models:
       - name: tier
         description: Their level.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [bronze, silver, gold]
       - name: has_marketing_consent
         description: Whether they agreed to marketing. This app is the only place that decides it.
-        data_tests: [not_null]
       - name: consent_changed_at
         description: When they last chose.
-        data_tests: [not_null]
       - name: joined_at
         description: When they joined.
-        data_tests: [not_null]
 
   - name: stg_loyalty__points
     description: Points earned and spent. One row per change.
+    data_tests:
+      - never_empty:
+          name: never_empty_stg_loyalty__points
+          arguments:
+            columns:
+              - member_no
+              - points
+              - reason
+              - created_at
     columns:
       - name: points_id
         description: The change's ID.
         data_tests: [not_null, unique]
       - name: member_no
         description: The member.
-        data_tests: [not_null]
       - name: points
         description: How many. Negative when spent.
-        data_tests: [not_null]
       - name: reason
         description: Why.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [stay, dining, reward]
@@ -94,4 +105,3 @@ models:
         description: The stay or restaurant bill it is for.
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]

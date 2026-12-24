@@ -12,6 +12,15 @@ sources:
 models:
   - name: int_guests__identifiers
     description: Every record of a guest in every system, with contact details written in one way. One row per record.
+    data_tests:
+      - never_empty:
+          name: never_empty_int_guests__identifiers
+          arguments:
+            columns:
+              - source_system
+              - source_id
+              - created_at
+              - updated_at
     columns:
       - name: record_key
         description: The system and its ID together.
@@ -19,13 +28,11 @@ models:
       - name: source_system
         description: Where the record is.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [booking, pms, loyalty]
       - name: source_id
         description: Its ID in that system.
-        data_tests: [not_null]
       - name: first_name
         description: First name.
         config:
@@ -63,43 +70,55 @@ models:
             contains_pii: true
       - name: created_at
         description: When the record was made.
-        data_tests: [not_null]
       - name: updated_at
         description: When it last changed.
-        data_tests: [not_null]
 
   - name: int_guests__matched
     description: Which records are the same person. Uses fixed rules, so every match can be explained. One row per record.
+    data_tests:
+      - never_empty:
+          name: never_empty_int_guests__matched
+          arguments:
+            columns:
+              - source_system
+              - source_id
+              - guest_id
+              - matched_by
+              - is_settled
     columns:
       - name: record_key
         description: The system and its ID together.
         data_tests: [not_null, unique]
       - name: source_system
         description: Where the record is.
-        data_tests: [not_null]
       - name: source_id
         description: Its ID in that system.
-        data_tests: [not_null]
       - name: guest_id
         description: The person. It comes from their oldest record, so it stays the same when new records arrive. It changes only if that record is deleted, or if two groups turn out to be one person.
-        data_tests: [not_null]
       - name: matched_by
         description: The strongest rule that links this record to another.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [loyalty number, email, booking, phone, name and postcode, not matched]
       - name: is_settled
         description: Whether matches were passed along every chain. If not, raise the number of passes.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [true]
 
   - name: int_guests__golden
     description: The best details we have for each person. Names come from their bookings, addresses from the front desk, and consent only from the loyalty app. One row per person.
+    data_tests:
+      - never_empty:
+          name: never_empty_int_guests__golden
+          arguments:
+            columns:
+              - has_marketing_consent
+              - records
+              - systems
+              - first_seen_at
     columns:
       - name: guest_id
         description: The person.
@@ -147,37 +166,38 @@ models:
             contains_pii: true
       - name: has_marketing_consent
         description: Whether they agreed to marketing. False unless the loyalty app says yes.
-        data_tests: [not_null]
       - name: consent_changed_at
         description: When they last chose.
       - name: records
         description: How many records they have.
-        data_tests: [not_null]
       - name: systems
         description: How many systems they are in.
-        data_tests: [not_null]
       - name: first_seen_at
         description: When their oldest record was made.
-        data_tests: [not_null]
 
   - name: int_guests__matching_quality
     description: How good the matching is, compared with the simulator's true answers. Only in dev. One row.
+    data_tests:
+      - never_empty:
+          name: never_empty_int_guests__matching_quality
+          arguments:
+            columns:
+              - right_pairs
+              - wrong_pairs
+              - missed_pairs
+              - pairs_precision
+              - pairs_recall
     columns:
       - name: right_pairs
         description: Pairs of records that we joined, and should have.
-        data_tests: [not_null]
       - name: wrong_pairs
         description: Pairs we joined, but are different people. The worst mistake, because one guest could see another's details.
-        data_tests: [not_null]
       - name: missed_pairs
         description: Pairs we should have joined, but didn't.
-        data_tests: [not_null]
       - name: pairs_precision
         description: The share of our pairs that are right.
-        data_tests: [not_null]
       - name: pairs_recall
         description: The share of true pairs that we found.
-        data_tests: [not_null]
 
 unit_tests:
   - name: the_same_person_gets_one_id

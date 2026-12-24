@@ -4,6 +4,22 @@ models:
   - name: int_shifts__costed
     description: Shifts that are over, with the hours worked and what they cost. One row per shift.
     data_tests:
+      - never_empty:
+          name: never_empty_int_shifts__costed
+          arguments:
+            columns:
+              - employee_id
+              - hotel_code
+              - department
+              - shift_date
+              - starts_at
+              - ends_at
+              - is_missed
+              - forgot_to_clock_out
+              - hours_planned
+              - hours_worked
+              - hourly_rate
+              - cost
       - dbt_utils.expression_is_true:
           arguments:
             expression: "hours_worked >= 0"
@@ -13,47 +29,35 @@ models:
         data_tests: [not_null, unique]
       - name: employee_id
         description: Who should have worked it.
-        data_tests: [not_null]
       - name: hotel_code
         description: Where.
-        data_tests: [not_null]
       - name: department
         description: Their team.
-        data_tests: [not_null]
       - name: shift_date
         description: The UK date it started. A night shift counts towards the day it began.
-        data_tests: [not_null]
       - name: starts_at
         description: When it should have started.
-        data_tests: [not_null]
       - name: ends_at
         description: When it should have ended.
-        data_tests: [not_null]
       - name: clocked_in_at
         description: When they really started.
       - name: clocked_out_at
         description: When they really finished.
       - name: is_missed
         description: Nobody clocked in, so it cost nothing.
-        data_tests: [not_null]
       - name: forgot_to_clock_out
         description: They are paid until the shift was due to end.
-        data_tests: [not_null]
       - name: hours_planned
         description: Length of the shift.
-        data_tests: [not_null]
       - name: hours_worked
         description: Hours to pay for.
-        data_tests: [not_null]
       - name: hourly_rate
         description: Their pay rate on that day.
         config:
           meta:
             contains_pii: true
-        data_tests: [not_null]
       - name: cost
         description: Hours worked times the pay rate, in pounds.
-        data_tests: [not_null]
 
 unit_tests:
   - name: shifts_use_the_pay_rate_of_the_day
