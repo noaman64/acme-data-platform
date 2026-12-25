@@ -24,6 +24,7 @@ A step has used up all its tries. The steps after it did not run, so the tables 
 | `not permitted to log in`, or `password authentication failed` | The source no longer accepts our login. Ask its owner whether the user was switched off or its password changed. A new password goes in AWS, under `/acme-dp/dev/airflow/connections/` |
 | `columns but ... values were supplied` | A table has columns that the running code doesn't know. Move Airflow to the newer version |
 | Too many records were rejected | Look at them in `quarantine/` in the lake bucket. Each one has its reasons, and they are kept for 30 days |
+| `No till file for ... yet from`, and `wait_for_every_hotel` failed | A hotel has not sent its till file, or the file was refused. Look for it in `quarantine/epos/` in the lake bucket, and ask the hotel to send it again. The next run loads it, however late it is |
 | `till_bills_are_never_negative` failed | The tills sent bad bills. Ask the hotel to send that day's file again, corrected |
 | A dbt test failed | The log names the test. Find the bad rows, then fix the model or the source |
 | MotherDuck refused the token | [Replace the MotherDuck token](replace-motherduck-token.md) |

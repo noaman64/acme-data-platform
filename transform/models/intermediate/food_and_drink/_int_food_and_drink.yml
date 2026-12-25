@@ -20,6 +20,12 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "payment_method != 'room' or stay_no is not null"
+          # The bill can arrive up to an hour before the front desk's charge for it, and is
+          # linked the next day. About 230 bills a day are charged to rooms, so more than a few
+          # without a stay means that something is really wrong.
+          config:
+            warn_if: ">0"
+            error_if: ">50"
     columns:
       - name: check_ref
         description: The bill.
