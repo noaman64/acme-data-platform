@@ -5,7 +5,7 @@ import os
 import subprocess
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from itertools import batched
 from pathlib import Path
 from typing import Any
@@ -21,7 +21,7 @@ from acme_ingestion.core.manifest import Manifest, make_run_id
 from acme_ingestion.core.raw_writer import RawWriter, manifest_key, read_manifest
 from acme_ingestion.core.settings import Settings
 from acme_ingestion.core.web_client import WebClient
-from acme_ingestion.core.windows import Window
+from acme_ingestion.core.windows import UK, TillDay, Window
 from acme_ingestion.loaders import Loader
 from acme_ingestion.sources import booking_cdc, companies, epos, frankfurter, open_meteo, pms
 from acme_ingestion.warehouse import open_loader, open_queries
@@ -183,6 +183,26 @@ def keep_newest_copies(manifests: Iterable[str], secret: str) -> None:
             manifest = read_manifest(s3, bucket, key)
             if companies.COMPANIES[manifest.source].is_whole(manifest.entity):
                 loader.keep_only(manifest)
+
+
+def missing_till_files(now: datetime) -> list[str]:
+    """Hotels whose file for the last finished trading day has not been accepted yet.
+
+    Only asks S3, so waiting for files costs no warehouse time.
+    """
+    settings = Settings()
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    bucket = read_setting(settings, "lake_bucket")
+    # A trading day runs from 4am to 4am in the UK.
+    day = (now.astimezone(UK) - timedelta(hours=4)).date() - timedelta(days=1)
+    missing = []
+    for hotel in load_reference().hotels:
+        key = manifest_key(epos.SOURCE, epos.ENTITY, TillDay(hotel.code, day))
+        if not s3.list_objects_v2(Bucket=bucket, Prefix=key, MaxKeys=1).get("Contents"):
+            missing.append(hotel.code)
+    if missing:
+        log.warning("No till file for %s yet from: %s", day, ", ".join(missing))
+    return missing
 
 
 def find_new_till_files(secret: str) -> list[str]:

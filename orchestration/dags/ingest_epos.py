@@ -44,10 +44,22 @@ from airflow.sdk import (
 
     It goes by when a file was accepted, not by its trading day, so files that arrive days late
     are loaded too. A file that is sent again replaces the earlier one.
+
+    It first waits up to 45 minutes for every hotel's file. If one is still missing, that step
+    fails and sends an alert, and the files that did arrive are loaded.
     """,
 )
 def ingest_epos() -> None:
-    @task
+    # Files take a moment to be accepted after they are sent. Without this, a run that starts
+    # just then loads some hotels and not others, and the day's sales look too low.
+    @task.sensor(poke_interval=30, timeout=45 * 60, mode="reschedule")
+    def wait_for_every_hotel() -> bool:
+        from acme_ingestion import jobs
+
+        return not jobs.missing_till_files(datetime.now(UTC))
+
+    # Runs even if a hotel never sent its file, so one broken till can't hold up the rest.
+    @task(trigger_rule="all_done")
     def find_new_files() -> list[str]:
         from acme_ingestion import jobs
 
@@ -60,7 +72,9 @@ def ingest_epos() -> None:
 
         return jobs.load_together(manifests, warehouse_secret())
 
-    load(find_new_files())
+    new_files = find_new_files()
+    wait_for_every_hotel() >> new_files
+    load(new_files)
 
 
 ingest_epos()

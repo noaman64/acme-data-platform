@@ -133,6 +133,17 @@ def test_till_files_are_loaded_one_run_at_a_time(dags: DagBag) -> None:
     assert dag.max_active_runs == 1
 
 
+def test_till_files_wait_for_every_hotel_but_not_for_ever(dags: DagBag) -> None:
+    dag = dags.dags["ingest_epos"]
+    wait = dag.get_task("wait_for_every_hotel")
+    assert dag.get_task("find_new_files").upstream_task_ids == {wait.task_id}
+    # Gives its worker back between looks, and leaves time to build the tables by 08:00.
+    assert wait.mode == "reschedule"
+    assert wait.timeout <= 60 * 60
+    # One hotel's broken till must not hold up the others.
+    assert dag.get_task("find_new_files").trigger_rule == "all_done"
+
+
 def test_every_company_has_its_own_pipeline(dags: DagBag) -> None:
     for name in ("procurement", "workforce", "loyalty"):
         dag = dags.dags[f"ingest_{name}"]

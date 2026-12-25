@@ -13,6 +13,7 @@ from acme_ingestion.core.windows import TillDay
 from acme_ingestion.lambdas import till_inbox
 from acme_ingestion.loaders.duckdb_loader import DuckDBLoader
 from acme_ingestion.sources import epos
+from acme_reference import load_reference
 
 from .conftest import BUCKET
 
@@ -182,3 +183,17 @@ def test_late_files_are_found_and_each_is_loaded_once(
     assert (
         json.loads(s3.get_object(Bucket=BUCKET, Key=found_key)["Body"].read())["run_id"] == "run2"
     )
+
+
+def test_hotels_without_a_file_for_the_last_trading_day_are_listed(
+    s3: "S3Client", monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ACME_ENV", "dev")
+    monkeypatch.setattr(jobs, "read_setting", lambda settings, name: BUCKET)
+    accept(s3, HEADER, line())
+    everyone = {hotel.code for hotel in load_reference().hotels}
+    # The trading day of the 22nd ended at 4am on the 23rd.
+    after = datetime(2026, 12, 23, 4, 30, tzinfo=UTC)
+    assert set(jobs.missing_till_files(after)) == everyone - {"EDI"}
+    before = datetime(2026, 12, 23, 3, 30, tzinfo=UTC)
+    assert set(jobs.missing_till_files(before)) == everyone
