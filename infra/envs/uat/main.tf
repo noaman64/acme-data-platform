@@ -16,6 +16,11 @@ terraform {
   }
 }
 
+variable "repository_url" {
+  description = "Address of the repository, for links in alerts. The workflows and the Makefile set it."
+  type        = string
+}
+
 locals {
   env      = "uat"
   raw_days = null # keep raw files
@@ -62,6 +67,7 @@ module "epos_inbox" {
   account_id       = local.account
   lake_bucket      = module.data_lake.lake_bucket
   alerts_topic_arn = module.alerts.topic_arn
+  repository_url   = var.repository_url
   package          = "${path.module}/../../build/till_inbox.zip"
 }
 

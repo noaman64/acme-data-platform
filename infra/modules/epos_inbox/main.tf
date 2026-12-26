@@ -21,6 +21,11 @@ variable "alerts_topic_arn" {
   type        = string
 }
 
+variable "repository_url" {
+  description = "Address of the repository, for links in alerts."
+  type        = string
+}
+
 variable "package" {
   description = "Path to the function's code, made by scripts/build_lambda.py."
   type        = string
@@ -104,6 +109,7 @@ resource "aws_lambda_function" "this" {
     variables = {
       ACME_ENV         = var.env
       ALERTS_TOPIC_ARN = var.alerts_topic_arn
+      REPOSITORY_URL   = var.repository_url
       # Saved with every batch, so a file can be traced to the code that wrote it.
       CODE_VERSION = "till-inbox-${substr(filesha256(var.package), 0, 12)}"
     }

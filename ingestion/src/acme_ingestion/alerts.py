@@ -15,8 +15,8 @@ OWNER = "data-platform"
 ERROR = "error"
 WARNING = "warning"
 
-# The Airflow image knows which repository it was built from. Without that, alerts name the
-# runbook's place in the repository instead of linking to it.
+# The Airflow image and the Lambda function know which repository they came from. Without that,
+# alerts name the runbook's place in the repository instead of linking to it.
 _REPOSITORY = os.environ.get("REPOSITORY_URL", "")
 RUNBOOKS = f"{_REPOSITORY}/blob/main/docs/runbooks" if _REPOSITORY else "docs/runbooks"
 
@@ -70,6 +70,17 @@ def new_columns(table: str, columns: Sequence[str]) -> None:
     )
 
 
+def compose(env: str, title: str, details: dict[str, str]) -> tuple[str, str]:
+    """An alert's subject and message."""
+    # Every alert has these three lines, even if whoever sends it forgets them. The list of
+    # runbooks is where to start when an alert has no runbook of its own.
+    usual = {"Severity": WARNING, "Owner": OWNER, "Runbook": f"{RUNBOOKS}/README.md"}
+    lines = {"Environment": env, **usual, **details}
+    # AWS refuses subjects longer than 100 characters.
+    subject = f"[{env.upper()}] {lines['Severity'].capitalize()}: {title}"[:100]
+    return subject, "\n".join(f"{name}: {value}" for name, value in lines.items())
+
+
 def send(title: str, details: dict[str, str]) -> None:
     """Send to the environment's AWS alerts topic. In dev, only write to the log."""
     # Imported here because pipeline files import this one, and must load quickly.
@@ -79,13 +90,7 @@ def send(title: str, details: dict[str, str]) -> None:
     from acme_ingestion.jobs import read_setting
 
     settings = Settings()
-    # Every alert has these three lines, even if whoever sends it forgets them. The list of
-    # runbooks is where to start when an alert has no runbook of its own.
-    usual = {"Severity": WARNING, "Owner": OWNER, "Runbook": f"{RUNBOOKS}/README.md"}
-    lines = {"Environment": settings.acme_env, **usual, **details}
-    # AWS refuses subjects longer than 100 characters.
-    subject = f"[{settings.acme_env.upper()}] {lines['Severity'].capitalize()}: {title}"[:100]
-    message = "\n".join(f"{name}: {value}" for name, value in lines.items())
+    subject, message = compose(settings.acme_env, title, details)
     log.warning("ALERT %s\n%s", subject, message)
     if settings.acme_env == "dev":
         return

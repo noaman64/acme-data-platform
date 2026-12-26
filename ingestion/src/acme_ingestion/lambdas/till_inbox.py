@@ -7,6 +7,7 @@ from urllib.parse import unquote_plus
 
 import boto3
 
+from acme_ingestion import alerts
 from acme_ingestion.core.logs import set_up_logging
 from acme_ingestion.core.manifest import make_run_id
 from acme_ingestion.core.raw_writer import RawWriter
@@ -29,8 +30,9 @@ def handler(event: dict[str, Any], context: object) -> None:
         except epos.RejectedFileError as error:
             # Trying again would not help, so tell someone instead of failing.
             log.warning("file rejected", extra={"key": key, "reason": str(error)})
+            subject, message = alerts.compose(
+                os.environ["ACME_ENV"], "Till file rejected", {"File": key, "Reason": str(error)}
+            )
             boto3.client("sns").publish(
-                TopicArn=os.environ["ALERTS_TOPIC_ARN"],
-                Subject=f"[{os.environ['ACME_ENV'].upper()}] Till file rejected",
-                Message=f"File: {key}\nReason: {error}",
+                TopicArn=os.environ["ALERTS_TOPIC_ARN"], Subject=subject, Message=message
             )

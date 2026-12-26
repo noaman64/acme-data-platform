@@ -10,6 +10,7 @@ permissions:
 
 env:
   AWS_REGION: eu-west-2
+  TF_VAR_repository_url: ${{ github.server_url }}/${{ github.repository }}
   TERRAFORM_VERSION: "1.17.3"
   STATE_BUCKET: acme-dp-tfstate-${{ secrets.AWS_ACCOUNT_ID }}-eu-west-2
 
