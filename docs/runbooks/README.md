@@ -14,6 +14,7 @@ The commands use dev. For another environment, put `uat` or `prod` in place of `
 | New column in a source | Warning | [When a source changes](new-source.md#when-a-source-changes) |
 | Old files not deleted | Warning | [Old files are still in S3](old-files.md) |
 | Till file rejected | Warning | Ask the hotel to send the file again. The alert says what was wrong with it |
+| A message from AWS itself, with `till-inbox` in it and no severity | Error | The function that checks till files failed three times. Its log in CloudWatch says why. The file is still in the inbox, so [send it again](../../services/simulator/README.md#till-files) once the cause is fixed |
 
 - **Error**: data is missing or wrong. Look today.
 - **Warning**: nothing is broken yet. Look when you have time.

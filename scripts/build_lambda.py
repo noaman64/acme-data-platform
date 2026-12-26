@@ -18,6 +18,7 @@ PACKAGES = ["pydantic", "tzdata"]
 # Everything the function imports from our own code. "make test-lambda" fails if one is missing.
 FILES = [
     "__init__.py",
+    "alerts.py",
     "core/__init__.py",
     "core/checking.py",
     "core/logs.py",

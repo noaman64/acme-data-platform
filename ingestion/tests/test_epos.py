@@ -128,6 +128,10 @@ def test_the_function_handles_awkward_names_and_reports_rejections(
 ) -> None:
     monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-2")
     topic = boto3.client("sns").create_topic(Name="alerts")["TopicArn"]
+    sqs = boto3.client("sqs")
+    queue = sqs.create_queue(QueueName="alerts")["QueueUrl"]
+    address = sqs.get_queue_attributes(QueueUrl=queue, AttributeNames=["QueueArn"])["Attributes"]
+    boto3.client("sns").subscribe(TopicArn=topic, Protocol="sqs", Endpoint=address["QueueArn"])
     monkeypatch.setenv("ALERTS_TOPIC_ARN", topic)
     monkeypatch.setenv("CODE_VERSION", "test")
     monkeypatch.setenv("ACME_ENV", "dev")
@@ -145,6 +149,11 @@ def test_the_function_handles_awkward_names_and_reports_rejections(
     with patch("boto3.client", wraps=boto3.client) as client:
         till_inbox.handler(arrived(KEY), None)  # reported, so it does not fail
         assert [call.args[0] for call in client.call_args_list] == ["s3", "sns"]
+    [alert] = sqs.receive_message(QueueUrl=queue)["Messages"]
+    message = json.loads(alert["Body"])
+    assert message["Subject"] == "[DEV] Warning: Till file rejected"
+    for line_wanted in (f"File: {KEY}", "Reason: ", "Severity: warning", "Runbook: docs/runbooks/"):
+        assert line_wanted in message["Message"]
 
 
 def test_a_failed_group_loads_nothing(s3: "S3Client", loader: DuckDBLoader) -> None:

@@ -20,6 +20,7 @@ defaults:
 
 env:
   AWS_REGION: eu-west-2
+  TF_VAR_repository_url: ${{ github.server_url }}/${{ github.repository }}
   ENV: ${{ inputs.env }}
   VERSION_SETTING: /acme-dp/${{ inputs.env }}/config/image_tag
   MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}

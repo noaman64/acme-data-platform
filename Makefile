@@ -207,4 +207,5 @@ tf-plan:
 	python3 scripts/build_lambda.py
 	terraform -chdir=infra/envs/$(ENV) init -input=false \
 		-backend-config="bucket=acme-dp-tfstate-$$(aws sts get-caller-identity --query Account --output text)-eu-west-2"
-	terraform -chdir=infra/envs/$(ENV) plan -input=false -lock=false
+	TF_VAR_repository_url=https://github.com/$$(./scripts/repository.sh) \
+		terraform -chdir=infra/envs/$(ENV) plan -input=false -lock=false

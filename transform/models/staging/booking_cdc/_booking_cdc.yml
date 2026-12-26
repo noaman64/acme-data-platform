@@ -544,3 +544,20 @@ models:
         description: When the change was saved in the booking platform.
       - name: loaded_at
         description: When the row was loaded into the warehouse.
+
+unit_tests:
+  - name: a_change_sent_twice_counts_once
+    description: After a restart, Debezium can send a change again. It has the same place in the log, so only one copy is kept.
+    model: stg_booking__payments_history
+    given:
+      - input: source('booking_cdc', 'payments')
+        rows:
+          - {record: '{"op": "c", "lsn": 10, "offset": 1, "committed_at": "2026-10-01T09:00:00Z", "after": {"payment_id": "p1", "status": "pending"}}'}
+          - {record: '{"op": "u", "lsn": 20, "offset": 2, "committed_at": "2026-10-01T10:00:00Z", "after": {"payment_id": "p1", "status": "paid"}}'}
+          - {record: '{"op": "u", "lsn": 20, "offset": 3, "committed_at": "2026-10-01T10:00:00Z", "after": {"payment_id": "p1", "status": "paid"}}'}
+          - {record: '{"op": "c", "lsn": 20, "offset": 4, "committed_at": "2026-10-01T10:00:00Z", "after": {"payment_id": "p2", "status": "paid"}}'}
+    expect:
+      rows:
+        - {payment_id: p1, status: pending, operation: c, log_position: 10}
+        - {payment_id: p1, status: paid, operation: u, log_position: 20}
+        - {payment_id: p2, status: paid, operation: c, log_position: 20}
